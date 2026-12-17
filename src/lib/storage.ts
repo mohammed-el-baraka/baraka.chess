@@ -9,9 +9,9 @@ import type {
 } from '../types/puzzle';
 import { calculateRatingUpdate } from './rating';
 
-export const STORAGE_KEY = 'baraka_chess_progress_v1';
-const LEGACY_STORAGE_KEY = 'chessy_user_progress_v1';
-const CURRENT_VERSION = 1;
+export const STORAGE_KEY = 'baraka_chess_progress_v2';
+const LEGACY_KEYS = ['baraka_chess_progress_v1', 'chessy_user_progress_v1'];
+const CURRENT_VERSION = 2;
 const MAX_HISTORY_ENTRIES = 120;
 
 export const DEFAULT_SETTINGS: UserSettings = {
@@ -45,11 +45,30 @@ export function createInitialProgress(): UserProgress {
 
 export function loadProgress(): UserProgress {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
-    if (!raw) return createInitialProgress();
-    const parsed = JSON.parse(raw) as unknown;
-    const validated = validateImportedProgress(parsed);
-    return validated.ok ? validated.data : createInitialProgress();
+    const currentRaw = localStorage.getItem(STORAGE_KEY);
+    if (currentRaw) {
+      const validated = validateImportedProgress(JSON.parse(currentRaw));
+      return validated.ok ? validated.data : createInitialProgress();
+    }
+
+    // Migrate progress from previous chessy / baraka v1 storage while upgrading
+    // the legacy default Walnut board to the new baraka.chess Amethyst palette.
+    for (const legacyKey of LEGACY_KEYS) {
+      const legacyRaw = localStorage.getItem(legacyKey);
+      if (!legacyRaw) continue;
+      const validated = validateImportedProgress(JSON.parse(legacyRaw));
+      if (validated.ok) {
+        return {
+          ...validated.data,
+          settings: {
+            ...validated.data.settings,
+            boardTheme: 'amethyst',
+          },
+        };
+      }
+    }
+
+    return createInitialProgress();
   } catch {
     return createInitialProgress();
   }
