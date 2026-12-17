@@ -1,0 +1,214 @@
+@import '@lichess-org/chessground/assets/chessground.base.css';
+@import '@lichess-org/chessground/assets/chessground.cburnett.css';
+
+/* =========================================================================
+   ChessBoard Wrapper & Touch Ergonomics
+   ========================================================================= */
+.chessy-board-shell {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: contain;
+}
+
+.chessy-board-shell .cg-wrap {
+  width: 100%;
+  height: 100%;
+  border-radius: 0.75rem;
+  overflow: hidden;
+  touch-action: none;
+}
+
+.chessy-board-shell cg-board {
+  touch-action: none;
+}
+
+/* Crisp coordinates styling */
+.chessy-board-shell coords {
+  font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
+  font-weight: 700;
+  font-size: 10px;
+  letter-spacing: 0.01em;
+  opacity: 0.88;
+}
+
+.chessy-board-shell.hide-coords coords {
+  display: none;
+}
+
+/* Legal move & selection highlights */
+.chessy-board-shell cg-board square.move-dest {
+  background: radial-gradient(rgba(16, 185, 129, 0.52) 21%, transparent 23%);
+}
+
+.chessy-board-shell cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 76%, rgba(16, 185, 129, 0.48) 78%);
+}
+
+.chessy-board-shell cg-board square.move-dest:hover,
+.chessy-board-shell cg-board square.move-dest.hover {
+  background: rgba(16, 185, 129, 0.28);
+}
+
+.chessy-board-shell cg-board square.selected {
+  background-color: rgba(16, 185, 129, 0.42);
+}
+
+.chessy-board-shell cg-board square.last-move {
+  background-color: rgba(234, 179, 8, 0.38);
+}
+
+.chessy-board-shell cg-board square.check {
+  background: radial-gradient(
+    ellipse at center,
+    rgba(239, 68, 68, 0.96) 0%,
+    rgba(220, 38, 38, 0.72) 32%,
+    rgba(185, 28, 28, 0) 86%
+  );
+}
+
+/* =========================================================================
+   Board Color Palettes (5 crisp themes via SVG checkered pattern)
+   ========================================================================= */
+
+/* 1. Classic Walnut (warm tournament wood) */
+.board-theme-walnut cg-board {
+  background-color: #ebd7b7;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%23ebd7b7'/%3E%3Crect x='1' width='1' height='1' fill='%23b58863'/%3E%3Crect y='1' width='1' height='1' fill='%23b58863'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23ebd7b7'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
+}
+.board-theme-walnut .orientation-white .ranks :nth-child(odd),
+.board-theme-walnut .orientation-white .files :nth-child(even),
+.board-theme-walnut .orientation-black .ranks :nth-child(even),
+.board-theme-walnut .orientation-black .files :nth-child(odd) {
+  color: #8b5e3c;
+}
+.board-theme-walnut .orientation-white .ranks :nth-child(even),
+.board-theme-walnut .orientation-white .files :nth-child(odd),
+.board-theme-walnut .orientation-black .ranks :nth-child(odd),
+.board-theme-walnut .orientation-black .files :nth-child(even) {
+  color: #f5e6cf;
+}
+
+/* 2. Modern Slate Blue */
+.board-theme-slate cg-board {
+  background-color: #dce4ec;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%23dce4ec'/%3E%3Crect x='1' width='1' height='1' fill='%236c88a6'/%3E%3Crect y='1' width='1' height='1' fill='%236c88a6'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23dce4ec'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
+}
+.board-theme-slate .orientation-white .ranks :nth-child(odd),
+.board-theme-slate .orientation-white .files :nth-child(even),
+.board-theme-slate .orientation-black .ranks :nth-child(even),
+.board-theme-slate .orientation-black .files :nth-child(odd) {
+  color: #4b6785;
+}
+.board-theme-slate .orientation-white .ranks :nth-child(even),
+.board-theme-slate .orientation-white .files :nth-child(odd),
+.board-theme-slate .orientation-black .ranks :nth-child(odd),
+.board-theme-slate .orientation-black .files :nth-child(even) {
+  color: #eef4fa;
+}
+
+/* 3. Tournament Emerald */
+.board-theme-emerald cg-board {
+  background-color: #eeeed2;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%23eeeed2'/%3E%3Crect x='1' width='1' height='1' fill='%23769656'/%3E%3Crect y='1' width='1' height='1' fill='%23769656'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23eeeed2'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
+}
+.board-theme-emerald cg-board square.last-move {
+  background-color: rgba(246, 246, 105, 0.56);
+}
+.board-theme-emerald .orientation-white .ranks :nth-child(odd),
+.board-theme-emerald .orientation-white .files :nth-child(even),
+.board-theme-emerald .orientation-black .ranks :nth-child(even),
+.board-theme-emerald .orientation-black .files :nth-child(odd) {
+  color: #55733b;
+}
+.board-theme-emerald .orientation-white .ranks :nth-child(even),
+.board-theme-emerald .orientation-white .files :nth-child(odd),
+.board-theme-emerald .orientation-black .ranks :nth-child(odd),
+.board-theme-emerald .orientation-black .files :nth-child(even) {
+  color: #f4f4dc;
+}
+
+/* 4. Warm Marble */
+.board-theme-marble cg-board {
+  background-color: #ece9e4;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%23ece9e4'/%3E%3Crect x='1' width='1' height='1' fill='%239b968e'/%3E%3Crect y='1' width='1' height='1' fill='%239b968e'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23ece9e4'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
+}
+.board-theme-marble .orientation-white .ranks :nth-child(odd),
+.board-theme-marble .orientation-white .files :nth-child(even),
+.board-theme-marble .orientation-black .ranks :nth-child(even),
+.board-theme-marble .orientation-black .files :nth-child(odd) {
+  color: #67635c;
+}
+.board-theme-marble .orientation-white .ranks :nth-child(even),
+.board-theme-marble .orientation-white .files :nth-child(odd),
+.board-theme-marble .orientation-black .ranks :nth-child(odd),
+.board-theme-marble .orientation-black .files :nth-child(even) {
+  color: #f6f4f0;
+}
+
+/* 5. Midnight Obsidian (low-glare dark mode board) */
+.board-theme-obsidian cg-board {
+  background-color: #6b7280;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%238c96a6'/%3E%3Crect x='1' width='1' height='1' fill='%23434c5c'/%3E%3Crect y='1' width='1' height='1' fill='%23434c5c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%238c96a6'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
+}
+.board-theme-obsidian cg-board square.last-move {
+  background-color: rgba(52, 211, 153, 0.34);
+}
+.board-theme-obsidian .orientation-white .ranks :nth-child(odd),
+.board-theme-obsidian .orientation-white .files :nth-child(even),
+.board-theme-obsidian .orientation-black .ranks :nth-child(even),
+.board-theme-obsidian .orientation-black .files :nth-child(odd) {
+  color: #2c3340;
+}
+.board-theme-obsidian .orientation-white .ranks :nth-child(even),
+.board-theme-obsidian .orientation-white .files :nth-child(odd),
+.board-theme-obsidian .orientation-black .ranks :nth-child(odd),
+.board-theme-obsidian .orientation-black .files :nth-child(even) {
+  color: #d1d5db;
+}
+
+/* =========================================================================
+   Piece Theme Stylings
+   ========================================================================= */
+.piece-theme-cburnett piece {
+  filter: drop-shadow(0 1px 1px rgba(0, 0, 0, 0.16));
+}
+
+.piece-theme-contrast piece {
+  filter: contrast(1.18) drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.34));
+}
+
+.piece-theme-warm piece.white {
+  filter: sepia(0.24) saturate(1.1) brightness(1.02) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.24));
+}
+.piece-theme-warm piece.black {
+  filter: sepia(0.22) brightness(1.05) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3));
+}
+
+/* Subtle shake animation on wrong move */
+@keyframes board-wrong-shake {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  22% {
+    transform: translateX(-5px);
+  }
+  45% {
+    transform: translateX(5px);
+  }
+  68% {
+    transform: translateX(-3px);
+  }
+  85% {
+    transform: translateX(2px);
+  }
+}
+
+.chessy-board-shake {
+  animation: board-wrong-shake 0.34s ease-in-out;
+}

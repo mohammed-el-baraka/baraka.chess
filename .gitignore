@@ -1,0 +1,8 @@
+node_modules
+dist
+dist-ssr
+*.local
+.DS_Store
+*.csv.zst
+lichess_db_puzzle.csv
+tmp/
