@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="108" height="108">
+  <defs>
+    <radialGradient id="glow" cx="35%" cy="28%" r="72%">
+      <stop offset="0%" stop-color="#2E1065" stop-opacity="0.95" />
+      <stop offset="100%" stop-color="#1E1B2E" stop-opacity="1" />
+    </radialGradient>
+  </defs>
+  <!-- Dark indigo/violet squircle -->
+  <rect x="4" y="4" width="100" height="100" rx="26" fill="url(#glow)" stroke="#A78BFA" stroke-opacity="0.24" stroke-width="2" />
+  <!-- Subtle chessboard tile accent in bottom-right -->
+  <rect x="64" y="64" width="28" height="28" rx="8" fill="#A78BFA" />
+  <rect x="36" y="64" width="28" height="28" rx="6" fill="#3B2D6E" fill-opacity="0.35" />
+  <!-- Minimalist Knight silhouette -->
+  <path
+    d="M31 82h42v-7.5H31V82zm5.5-12h30l2.8-20.5c4-2.5 7.2-6.8 7.2-12.2 0-8-6.4-14.3-14.5-14.3-3.6 0-6.9 1.3-9.5 3.4L44.5 23 34 34.8l6.8 4.8-3.8 7.7 11.2-1.4-11.7 24.1z"
+    fill="#F5F3FF"
+  />
+  <!-- Crisp eye cutout -->
+  <circle cx="54" cy="34.5" r="2.2" fill="#1E1B2E" />
+</svg>

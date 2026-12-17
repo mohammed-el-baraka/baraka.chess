@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Chessy Puzzle Dataset Pipeline (Lichess CSV -> Sharded Static JSON)
+ * baraka.chess Puzzle Dataset Pipeline (Lichess CSV -> Sharded Static JSON)
  *
  * Streams Lichess puzzle CSV files (plain .csv or compressed .csv.zst via zstd),
  * filters by rating/popularity/plays/themes, optionally validates every move
@@ -34,7 +34,7 @@ function parseArgs(argv) {
   const args = {
     input: 'scripts/sample-puzzles.csv',
     output: 'public/puzzles',
-    source: 'Chessy Starter Dataset',
+    source: 'baraka.chess Starter Dataset',
     minPopularity: -100,
     minPlays: 0,
     minRating: 400,
@@ -103,7 +103,7 @@ function parseArgs(argv) {
 
 function printHelp() {
   console.log(`
-Chessy Puzzle Sharding Pipeline
+baraka.chess Puzzle Sharding Pipeline
 
 Options:
   -i, --input <path>         Input Lichess CSV or .csv.zst file (default: scripts/sample-puzzles.csv)

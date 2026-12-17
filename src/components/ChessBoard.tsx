@@ -229,18 +229,18 @@ export function ChessBoard({
   }, [pendingPromotion, onCancelPromotion, onSelectPromotion]);
 
   const shellClasses = [
-    'chessy-board-shell',
+    'baraka-board-shell',
     `board-theme-${boardTheme}`,
     `piece-theme-${pieceTheme}`,
     showCoordinates ? '' : 'hide-coords',
-    isShaking ? 'chessy-board-shake' : '',
+    isShaking ? 'baraka-board-shake' : '',
   ]
     .filter(Boolean)
     .join(' ');
 
   return (
     <div
-      className={`${shellClasses} rounded-xl shadow-[0_12px_36px_rgba(0,0,0,0.32)] ring-1 ring-black/15 dark:ring-white/10`}
+      className={`${shellClasses} rounded-2xl shadow-[0_14px_40px_rgba(15,13,26,0.42)] ring-1 ring-[#7C3AED]/15 dark:ring-[#A78BFA]/20`}
       data-testid="chess-board"
     >
       <div ref={containerRef} className="w-full h-full" />
@@ -255,17 +255,17 @@ export function ChessBoard({
           onClick={onCancelPromotion}
         >
           <div
-            className="w-full max-w-[300px] rounded-2xl bg-white dark:bg-zinc-900 border border-zinc-200 dark:border-zinc-700/80 shadow-2xl p-4"
+            className="w-full max-w-[300px] rounded-2xl bg-white dark:bg-[#1A162B] border border-[#7C3AED]/20 dark:border-[#A78BFA]/25 shadow-2xl p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">
+              <p className="text-sm font-semibold text-[#1E1B2E] dark:text-[#F5F3FF]">
                 Promote pawn to
               </p>
               <button
                 type="button"
                 onClick={onCancelPromotion}
-                className="text-xs font-medium text-zinc-500 hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100 px-2 py-1 rounded-md hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                className="text-xs font-medium text-[#5B5478] hover:text-[#1E1B2E] dark:text-[#A9A2C6] dark:hover:text-[#F5F3FF] px-2 py-1 rounded-lg hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
               >
                 Cancel
               </button>
@@ -277,13 +277,13 @@ export function ChessBoard({
                   type="button"
                   onClick={() => onSelectPromotion(symbol)}
                   aria-label={`Promote to ${label}`}
-                  className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/80 hover:border-emerald-500 hover:bg-emerald-50 dark:hover:bg-emerald-950/50 active:scale-95 transition-all p-2 focus:outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/20 bg-[#FAF8FF] dark:bg-[#241E3A] hover:border-[#7C3AED] dark:hover:border-[#A78BFA] hover:bg-[#EDE9FE] dark:hover:bg-[#3B2D6E] active:scale-95 transition-all p-2 focus:outline-none focus:ring-2 focus:ring-[#A78BFA]"
                 >
                   <PieceSvgIcon symbol={symbol} color={pendingPromotion.color} />
-                  <span className="text-[11px] font-semibold text-zinc-700 dark:text-zinc-300 group-hover:text-emerald-600 dark:group-hover:text-emerald-400">
+                  <span className="text-[11px] font-semibold text-[#1E1B2E] dark:text-[#F5F3FF] group-hover:text-[#7C3AED] dark:group-hover:text-[#A78BFA]">
                     {label}
                   </span>
-                  <span className="hidden sm:inline text-[10px] text-zinc-400 font-mono">
+                  <span className="hidden sm:inline text-[10px] text-[#5B5478] dark:text-[#A9A2C6] font-mono">
                     [{keyHint}]
                   </span>
                 </button>

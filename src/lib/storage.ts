@@ -9,13 +9,14 @@ import type {
 } from '../types/puzzle';
 import { calculateRatingUpdate } from './rating';
 
-export const STORAGE_KEY = 'chessy_user_progress_v1';
+export const STORAGE_KEY = 'baraka_chess_progress_v1';
+const LEGACY_STORAGE_KEY = 'chessy_user_progress_v1';
 const CURRENT_VERSION = 1;
 const MAX_HISTORY_ENTRIES = 120;
 
 export const DEFAULT_SETTINGS: UserSettings = {
   themeMode: 'dark',
-  boardTheme: 'walnut',
+  boardTheme: 'amethyst',
   pieceTheme: 'cburnett',
   soundEnabled: true,
   autoAdvance: false,
@@ -44,7 +45,7 @@ export function createInitialProgress(): UserProgress {
 
 export function loadProgress(): UserProgress {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) ?? localStorage.getItem(LEGACY_STORAGE_KEY);
     if (!raw) return createInitialProgress();
     const parsed = JSON.parse(raw) as unknown;
     const validated = validateImportedProgress(parsed);
@@ -182,7 +183,7 @@ export function getWeakestThemes(
 export function exportProgressJson(progress: UserProgress): string {
   return JSON.stringify(
     {
-      app: 'chessy',
+      app: 'baraka.chess',
       exportedAt: new Date().toISOString(),
       progress,
     },
@@ -191,7 +192,14 @@ export function exportProgressJson(progress: UserProgress): string {
   );
 }
 
-const VALID_BOARD_THEMES = new Set<BoardThemeId>(['walnut', 'slate', 'emerald', 'marble', 'obsidian']);
+const VALID_BOARD_THEMES = new Set<BoardThemeId>([
+  'amethyst',
+  'walnut',
+  'slate',
+  'emerald',
+  'marble',
+  'obsidian',
+]);
 const VALID_PIECE_THEMES = new Set<PieceThemeId>(['cburnett', 'contrast', 'warm']);
 const VALID_THEME_MODES = new Set<AppThemeMode>(['dark', 'light']);
 

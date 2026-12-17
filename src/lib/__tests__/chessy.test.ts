@@ -161,11 +161,14 @@ describe('storage & mistake queue', () => {
     });
 
     const exported = exportProgressJson(next);
-    const imported = validateImportedProgress(JSON.parse(exported));
+    const parsedExport = JSON.parse(exported);
+    expect(parsedExport.app).toBe('baraka.chess');
+    const imported = validateImportedProgress(parsedExport);
     expect(imported.ok).toBe(true);
     if (imported.ok) {
       expect(imported.data.rating).toBe(next.rating);
       expect(imported.data.totalSolved).toBe(1);
+      expect(imported.data.settings.boardTheme).toBe('amethyst');
       expect(imported.data.solvedIds[SAMPLE_MATE_IN_2.id]?.firstTry).toBe(true);
     }
 

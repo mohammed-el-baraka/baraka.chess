@@ -2,9 +2,9 @@
 @import '@lichess-org/chessground/assets/chessground.cburnett.css';
 
 /* =========================================================================
-   ChessBoard Wrapper & Touch Ergonomics
+   baraka.chess Board Wrapper & Mobile Touch Ergonomics
    ========================================================================= */
-.chessy-board-shell {
+.baraka-board-shell {
   position: relative;
   width: 100%;
   aspect-ratio: 1 / 1;
@@ -16,67 +16,85 @@
   overscroll-behavior: contain;
 }
 
-.chessy-board-shell .cg-wrap {
+.baraka-board-shell .cg-wrap {
   width: 100%;
   height: 100%;
-  border-radius: 0.75rem;
+  border-radius: 0.875rem;
   overflow: hidden;
   touch-action: none;
 }
 
-.chessy-board-shell cg-board {
+.baraka-board-shell cg-board {
   touch-action: none;
 }
 
 /* Crisp coordinates styling */
-.chessy-board-shell coords {
+.baraka-board-shell coords {
   font-family: ui-sans-serif, system-ui, -apple-system, sans-serif;
   font-weight: 700;
   font-size: 10px;
   letter-spacing: 0.01em;
-  opacity: 0.88;
+  opacity: 0.9;
 }
 
-.chessy-board-shell.hide-coords coords {
+.baraka-board-shell.hide-coords coords {
   display: none;
 }
 
-/* Legal move & selection highlights */
-.chessy-board-shell cg-board square.move-dest {
-  background: radial-gradient(rgba(16, 185, 129, 0.52) 21%, transparent 23%);
+/* Default Interactive Highlights (Amethyst M3 Specification) */
+.baraka-board-shell cg-board square.move-dest {
+  background: radial-gradient(rgba(76, 29, 149, 0.35) 22%, transparent 24%);
 }
 
-.chessy-board-shell cg-board square.oc.move-dest {
-  background: radial-gradient(transparent 0%, transparent 76%, rgba(16, 185, 129, 0.48) 78%);
+.baraka-board-shell cg-board square.oc.move-dest {
+  background: radial-gradient(transparent 0%, transparent 75%, rgba(76, 29, 149, 0.42) 77%);
 }
 
-.chessy-board-shell cg-board square.move-dest:hover,
-.chessy-board-shell cg-board square.move-dest.hover {
-  background: rgba(16, 185, 129, 0.28);
+.baraka-board-shell cg-board square.move-dest:hover,
+.baraka-board-shell cg-board square.move-dest.hover {
+  background: rgba(124, 58, 237, 0.25);
 }
 
-.chessy-board-shell cg-board square.selected {
-  background-color: rgba(16, 185, 129, 0.42);
+.baraka-board-shell cg-board square.selected {
+  background-color: rgba(124, 58, 237, 0.4);
 }
 
-.chessy-board-shell cg-board square.last-move {
-  background-color: rgba(234, 179, 8, 0.38);
+.baraka-board-shell cg-board square.last-move {
+  background-color: rgba(253, 224, 71, 0.45);
 }
 
-.chessy-board-shell cg-board square.check {
+.baraka-board-shell cg-board square.check {
   background: radial-gradient(
     ellipse at center,
     rgba(239, 68, 68, 0.96) 0%,
-    rgba(220, 38, 38, 0.72) 32%,
-    rgba(185, 28, 28, 0) 86%
+    rgba(239, 68, 68, 0.72) 34%,
+    rgba(239, 68, 68, 0) 88%
   );
 }
 
 /* =========================================================================
-   Board Color Palettes (5 crisp themes via SVG checkered pattern)
+   Board Color Palettes (Default: Amethyst + 5 Classics)
    ========================================================================= */
 
-/* 1. Classic Walnut (warm tournament wood) */
+/* 0. Amethyst (baraka.chess Signature Default: #F3EFFD / #A78BFA) */
+.board-theme-amethyst cg-board {
+  background-color: #F3EFFD;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%23F3EFFD'/%3E%3Crect x='1' width='1' height='1' fill='%23A78BFA'/%3E%3Crect y='1' width='1' height='1' fill='%23A78BFA'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23F3EFFD'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
+}
+.board-theme-amethyst .orientation-white .ranks :nth-child(odd),
+.board-theme-amethyst .orientation-white .files :nth-child(even),
+.board-theme-amethyst .orientation-black .ranks :nth-child(even),
+.board-theme-amethyst .orientation-black .files :nth-child(odd) {
+  color: #5B21B6;
+}
+.board-theme-amethyst .orientation-white .ranks :nth-child(even),
+.board-theme-amethyst .orientation-white .files :nth-child(odd),
+.board-theme-amethyst .orientation-black .ranks :nth-child(odd),
+.board-theme-amethyst .orientation-black .files :nth-child(even) {
+  color: #FAF8FF;
+}
+
+/* 1. Classic Walnut */
 .board-theme-walnut cg-board {
   background-color: #ebd7b7;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%23ebd7b7'/%3E%3Crect x='1' width='1' height='1' fill='%23b58863'/%3E%3Crect y='1' width='1' height='1' fill='%23b58863'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%23ebd7b7'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
@@ -151,13 +169,13 @@
   color: #f6f4f0;
 }
 
-/* 5. Midnight Obsidian (low-glare dark mode board) */
+/* 5. Midnight Obsidian */
 .board-theme-obsidian cg-board {
   background-color: #6b7280;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Cdefs%3E%3Cpattern id='p' width='2' height='2' patternUnits='userSpaceOnUse'%3E%3Crect width='1' height='1' fill='%238c96a6'/%3E%3Crect x='1' width='1' height='1' fill='%23434c5c'/%3E%3Crect y='1' width='1' height='1' fill='%23434c5c'/%3E%3Crect x='1' y='1' width='1' height='1' fill='%238c96a6'/%3E%3C/pattern%3E%3C/defs%3E%3Crect width='8' height='8' fill='url(%23p)'/%3E%3C/svg%3E");
 }
 .board-theme-obsidian cg-board square.last-move {
-  background-color: rgba(52, 211, 153, 0.34);
+  background-color: rgba(167, 139, 250, 0.4);
 }
 .board-theme-obsidian .orientation-white .ranks :nth-child(odd),
 .board-theme-obsidian .orientation-white .files :nth-child(even),
@@ -209,6 +227,6 @@
   }
 }
 
-.chessy-board-shake {
+.baraka-board-shake {
   animation: board-wrong-shake 0.34s ease-in-out;
 }

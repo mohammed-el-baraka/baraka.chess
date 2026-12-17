@@ -63,19 +63,18 @@ export function App() {
     ? getObjectiveText(session.puzzle.themes, session.progress.settings.showObjectiveHint)
     : '';
 
-  const mobileToneBanner =
-    session.isAnalyzing
-      ? 'border-violet-500/40 bg-violet-500/10 text-violet-700 dark:text-violet-300'
-      : session.feedback.tone === 'success'
-        ? 'border-emerald-500/40 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
-        : session.feedback.tone === 'error'
-          ? 'border-rose-500/40 bg-rose-500/10 text-rose-700 dark:text-rose-300'
-          : session.feedback.tone === 'warning'
-            ? 'border-amber-500/40 bg-amber-500/10 text-amber-700 dark:text-amber-300'
-            : 'border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161920] text-zinc-900 dark:text-zinc-100';
+  const mobileToneBanner = session.isAnalyzing
+    ? 'border-[#7C3AED]/40 dark:border-[#A78BFA]/45 bg-[#EDE9FE] dark:bg-[#3B2D6E]/75 text-[#5B21B6] dark:text-[#F5F3FF]'
+    : session.feedback.tone === 'success'
+      ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
+      : session.feedback.tone === 'error'
+        ? 'border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300'
+        : session.feedback.tone === 'warning'
+          ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300'
+          : 'border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] text-[#1E1B2E] dark:text-[#F5F3FF]';
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#f5f5f4] dark:bg-[#0e1014] text-zinc-900 dark:text-zinc-100">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#FAF8FF] dark:bg-[#0F0D1A] text-[#1E1B2E] dark:text-[#F5F3FF]">
       <Header
         mode={session.mode}
         progress={session.progress}
@@ -150,7 +149,7 @@ export function App() {
               type="button"
               onClick={() => setFilterOpen(true)}
               aria-label="Edit theme and rating filters"
-              className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161920] text-zinc-700 dark:text-zinc-200 shrink-0"
+              className="p-2.5 rounded-xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] text-[#1E1B2E] dark:text-[#F5F3FF] shrink-0"
             >
               <SlidersHorizontal className="w-4 h-4" />
             </button>
@@ -160,7 +159,7 @@ export function App() {
             type="button"
             onClick={session.flipBoard}
             aria-label="Flip board"
-            className="p-2.5 rounded-xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161920] text-zinc-700 dark:text-zinc-200 shrink-0"
+            className="p-2.5 rounded-xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] text-[#1E1B2E] dark:text-[#F5F3FF] shrink-0"
           >
             <FlipVertical2 className="w-4 h-4" />
           </button>
@@ -170,13 +169,13 @@ export function App() {
         <section className="flex-1 min-h-0 w-full flex flex-col items-center justify-center">
           <div className="w-full max-w-[min(100%,calc(100dvh-236px),560px)] lg:max-w-[min(100%,calc(100dvh-104px),680px)] relative">
             {session.manifestError ? (
-              <div className="aspect-square w-full rounded-2xl border border-rose-500/30 bg-white dark:bg-[#161920] p-6 flex flex-col items-center justify-center text-center gap-3">
+              <div className="aspect-square w-full rounded-2xl border border-rose-500/30 bg-white dark:bg-[#1A162B] p-6 flex flex-col items-center justify-center text-center gap-3">
                 <AlertCircle className="w-9 h-9 text-rose-500" />
                 <div>
-                  <h2 className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+                  <h2 className="text-base font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
                     Could not load puzzle dataset
                   </h2>
-                  <p className="text-xs text-zinc-500 dark:text-zinc-400 mt-1 max-w-sm">
+                  <p className="text-xs text-[#5B5478] dark:text-[#A9A2C6] mt-1 max-w-sm">
                     {session.manifestError}
                   </p>
                 </div>
@@ -184,7 +183,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => void session.bootDataset()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#7C3AED] dark:bg-[#A78BFA] hover:opacity-90 text-white dark:text-[#0F0D1A] text-xs font-bold"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Retry
@@ -192,18 +191,18 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
-                    className="px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-semibold"
+                    className="px-4 py-2 rounded-full border border-[#7C3AED]/20 dark:border-[#A78BFA]/25 text-xs font-semibold"
                   >
                     Dataset Settings
                   </button>
                 </div>
               </div>
             ) : session.emptyPoolMessage ? (
-              <div className="aspect-square w-full rounded-2xl border border-zinc-200 dark:border-zinc-800 bg-white dark:bg-[#161920] p-6 flex flex-col items-center justify-center text-center gap-3">
-                <p className="text-base font-bold text-zinc-900 dark:text-zinc-100">
+              <div className="aspect-square w-full rounded-2xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] p-6 flex flex-col items-center justify-center text-center gap-3">
+                <p className="text-base font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
                   {session.mode === 'mistakes' ? 'All caught up!' : 'No matching puzzles'}
                 </p>
-                <p className="text-xs text-zinc-500 dark:text-zinc-400 max-w-sm leading-relaxed">
+                <p className="text-xs text-[#5B5478] dark:text-[#A9A2C6] max-w-sm leading-relaxed">
                   {session.emptyPoolMessage}
                 </p>
                 <div className="flex items-center gap-2 mt-2">
@@ -211,7 +210,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => setFilterOpen(true)}
-                      className="px-4 py-2 rounded-xl bg-emerald-500 hover:bg-emerald-600 text-white text-xs font-bold"
+                      className="px-4 py-2 rounded-full bg-[#7C3AED] dark:bg-[#A78BFA] hover:opacity-90 text-white dark:text-[#0F0D1A] text-xs font-bold"
                     >
                       Adjust Filters
                     </button>
@@ -219,7 +218,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => session.switchMode('rated')}
-                    className="px-4 py-2 rounded-xl border border-zinc-200 dark:border-zinc-700 text-xs font-semibold hover:bg-zinc-100 dark:hover:bg-zinc-800"
+                    className="px-4 py-2 rounded-full border border-[#7C3AED]/20 dark:border-[#A78BFA]/25 text-xs font-semibold hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
                   >
                     Back to Rated Mode
                   </button>
@@ -247,9 +246,9 @@ export function App() {
                 />
 
                 {session.isLoadingPuzzle && (
-                  <div className="absolute inset-0 z-20 rounded-xl bg-black/30 backdrop-blur-[1px] flex items-center justify-center">
-                    <div className="px-4 py-2 rounded-xl bg-zinc-900/90 text-white text-xs font-semibold shadow-lg flex items-center gap-2">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-emerald-400" />
+                  <div className="absolute inset-0 z-20 rounded-2xl bg-[#0F0D1A]/35 backdrop-blur-[1px] flex items-center justify-center">
+                    <div className="px-4 py-2 rounded-full bg-[#1A162B]/95 border border-[#A78BFA]/25 text-[#F5F3FF] text-xs font-semibold shadow-lg flex items-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#A78BFA]" />
                       Loading puzzle shard…
                     </div>
                   </div>
@@ -318,18 +317,18 @@ export function App() {
           aria-label="Puzzle moves and details"
         >
           <div
-            className="w-full max-h-[82dvh] rounded-t-2xl bg-[#f5f5f4] dark:bg-[#111319] border-t border-zinc-200 dark:border-zinc-800 p-4 overflow-y-auto slim-scroll"
+            className="w-full max-h-[82dvh] rounded-t-3xl bg-[#FAF8FF] dark:bg-[#0F0D1A] border-t border-[#7C3AED]/15 dark:border-[#A78BFA]/20 p-4 overflow-y-auto slim-scroll"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-bold text-zinc-900 dark:text-zinc-100">
+              <span className="text-sm font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
                 Moves & Puzzle Details
               </span>
               <button
                 type="button"
                 onClick={() => setMobileDetailsOpen(false)}
                 aria-label="Close details drawer"
-                className="p-1.5 rounded-lg text-zinc-500 hover:bg-zinc-200 dark:hover:bg-zinc-800"
+                className="p-1.5 rounded-full text-[#5B5478] dark:text-[#A9A2C6] hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
               >
                 <X className="w-4 h-4" />
               </button>

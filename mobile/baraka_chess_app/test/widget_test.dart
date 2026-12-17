@@ -1,0 +1,188 @@
+import 'dart:convert';
+import 'package:baraka_chess_app/main.dart';
+import 'package:baraka_chess_app/models/puzzle.dart';
+import 'package:baraka_chess_app/services/chess_engine.dart';
+import 'package:baraka_chess_app/services/progress_storage.dart';
+import 'package:baraka_chess_app/services/puzzle_repository.dart';
+import 'package:baraka_chess_app/services/rating_service.dart';
+import 'package:baraka_chess_app/theme/app_theme.dart';
+import 'package:dartchess/dartchess.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+const Puzzle _operaMate = Puzzle(
+  id: 'test-opera',
+  fen: '4kb1r/p2B1ppp/4qn2/4p1B1/4P3/1Q6/PPP2PPP/2KR4 b k - 0 17',
+  moves: ['f6d7', 'b3b8', 'd7b8', 'd1d8'],
+  rating: 1340,
+  rd: 75,
+  popularity: 99,
+  themes: ['mate', 'mateIn2', 'sacrifice', 'pin'],
+  openingTags: ['Philidor_Defense'],
+);
+
+const Puzzle _underPromo = Puzzle(
+  id: 'test-underpromo',
+  fen: '8/4P2k/3q2pp/8/8/8/5PPP/6K1 b - - 0 1',
+  moves: ['h7g7', 'e7e8n', 'g7f8', 'e8d6'],
+  rating: 2120,
+  rd: 75,
+  popularity: 100,
+  themes: ['promotion', 'fork', 'endgame'],
+  openingTags: [],
+);
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('chess_engine', () {
+    test('detects player side opposite to initial FEN turn', () {
+      expect(playerSideFromPuzzle(_operaMate), Side.white);
+      const blackPuzzle = Puzzle(
+        id: 'test-black',
+        fen: '2r3k1/5ppp/4p3/8/8/4P3/5PPP/1R4K1 w - - 0 1',
+        moves: ['b1b7', 'c8c1'],
+        rating: 660,
+        rd: 75,
+        popularity: 97,
+        themes: ['mate', 'mateIn1'],
+        openingTags: [],
+      );
+      expect(playerSideFromPuzzle(blackPuzzle), Side.black);
+    });
+
+    test('builds accurate SAN timeline and validates moves & alternate checkmates', () {
+      final timeline = computeSolutionTimeline(_operaMate);
+      expect(timeline.length, 5);
+      expect(timeline[1].san, 'Nxd7');
+      expect(timeline[2].san, 'Qb8+');
+      expect(timeline[4].san, 'Rd8#');
+      expect(timeline[4].isCheckmate, isTrue);
+
+      final correct = validatePlayerMove(
+        currentFen: timeline[1].fen,
+        candidateMove: parseUciMove('b3b8')!,
+        expectedUci: 'b3b8',
+      );
+      expect(correct.legal, isTrue);
+      expect(correct.correct, isTrue);
+
+      final wrong = validatePlayerMove(
+        currentFen: timeline[1].fen,
+        candidateMove: parseUciMove('b3e6')!,
+        expectedUci: 'b3b8',
+      );
+      expect(wrong.legal, isTrue);
+      expect(wrong.correct, isFalse);
+
+      // Alternate checkmate (rook promotion delivering immediate mate) accepted
+      const promoMateFen = '7k/4Pppp/8/8/8/8/5PPP/6K1 w - - 1 2';
+      final altMate = validatePlayerMove(
+        currentFen: promoMateFen,
+        candidateMove: parseUciMove('e7e8r')!,
+        expectedUci: 'e7e8q',
+      );
+      expect(altMate.correct, isTrue);
+      expect(altMate.isAlternateMate, isTrue);
+      expect(altMate.isCheckmate, isTrue);
+    });
+
+    test('validates underpromotion to Knight specifically', () {
+      final timeline = computeSolutionTimeline(_underPromo);
+      final ok = validatePlayerMove(
+        currentFen: timeline[1].fen,
+        candidateMove: parseUciMove('e7e8n')!,
+        expectedUci: 'e7e8n',
+      );
+      expect(ok.correct, isTrue);
+      expect(ok.isPromotion, isTrue);
+
+      final wrong = validatePlayerMove(
+        currentFen: timeline[1].fen,
+        candidateMove: parseUciMove('e7e8q')!,
+        expectedUci: 'e7e8n',
+      );
+      expect(wrong.legal, isTrue);
+      expect(wrong.correct, isFalse);
+    });
+  });
+
+  group('rating & progress storage', () {
+    test('updates rating, streak, mistake queue, and JSON backup round-trip', () {
+      final win = calculateRatingUpdate(
+        userRating: 1200,
+        userRd: 180,
+        puzzleRating: 1400,
+        solved: true,
+      );
+      expect(win.delta, greaterThan(15));
+      expect(win.newRd, lessThan(180));
+
+      const init = UserProgress();
+      expect(init.settings.boardTheme, BoardThemeId.amethyst);
+      expect(paletteForId(BoardThemeId.amethyst).light, const Color(0xFFF3EFFD));
+      expect(paletteForId(BoardThemeId.amethyst).dark, const Color(0xFFA78BFA));
+
+      final missed = recordPuzzleOutcome(
+        prev: init,
+        puzzle: _operaMate,
+        solved: false,
+        affectsRating: true,
+        firstTryClean: false,
+        fromMistakeMode: false,
+      );
+      expect(missed.ratingDelta, lessThan(0));
+      expect(missed.next.mistakeQueue.length, 1);
+
+      final exported = exportProgressJson(missed.next);
+      final parsed = jsonDecode(exported) as Map<String, dynamic>;
+      expect(parsed['app'], 'baraka.chess');
+
+      final imported = validateImportedProgressJson(exported);
+      expect(imported.ok, isTrue);
+      expect(imported.progress!.rating, missed.next.rating);
+      expect(imported.progress!.mistakeQueue.length, 1);
+      expect(imported.progress!.settings.boardTheme, BoardThemeId.amethyst);
+    });
+  });
+
+  group('offline bundled puzzle repository', () {
+    test('loads manifest and shards offline for adaptive & filtered picks', () async {
+      final repo = PuzzleRepository();
+      final manifest = await repo.getManifest();
+      expect(manifest.totalPuzzles, 120);
+      expect(manifest.shards.length, 8);
+
+      final adaptive = await repo.pickAdaptivePuzzle(
+        userRating: 1250,
+        seenIds: const {},
+      );
+      expect(adaptive, isNotNull);
+
+      final filtered = await repo.pickFilteredPuzzle(
+        filter: const FilterOptions(
+          themes: ['smotheredMate'],
+          minRating: 800,
+          maxRating: 2200,
+        ),
+        seenIds: const {},
+      );
+      expect(filtered.puzzle, isNotNull);
+      expect(filtered.puzzle!.themes, contains('smotheredMate'));
+    });
+  });
+
+  testWidgets('BarakaChessApp renders Material 3 UI and loads bundled puzzle',
+      (WidgetTester tester) async {
+    SharedPreferences.setMockInitialValues({});
+    await tester.pumpWidget(const BarakaChessApp());
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.textContaining('Rated'), findsWidgets);
+    expect(find.textContaining('Themes'), findsWidgets);
+    expect(find.textContaining('Mistakes'), findsWidgets);
+    expect(find.text('Hint'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+}

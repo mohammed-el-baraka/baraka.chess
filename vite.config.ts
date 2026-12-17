@@ -2,8 +2,8 @@ import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
 
-// Supports GitHub Pages project sites (/repo-name/), user sites (/), and local dev (/)
-// Override with VITE_BASE_PATH in CI or .env if needed.
+// Supports GitHub Pages project sites (e.g. /baraka.chess/), user sites (/), and local dev (./)
+// Set VITE_BASE_PATH="/baraka.chess/" in CI or .env to pin the base path.
 const base = process.env.VITE_BASE_PATH || './';
 
 export default defineConfig({

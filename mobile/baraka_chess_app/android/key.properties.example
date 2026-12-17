@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (gitignored) before signing a Play Store release.
+# Generate a keystore with:
+#   keytool -genkey -v -keystore ~/baraka-chess-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+storePassword=REPLACE_WITH_STORE_PASSWORD
+keyPassword=REPLACE_WITH_KEY_PASSWORD
+keyAlias=upload
+storeFile=/absolute/path/to/baraka-chess-upload.jks

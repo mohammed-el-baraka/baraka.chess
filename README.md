@@ -1,67 +1,40 @@
-# Chessy — Chess Tactics & Puzzle Trainer
+# baraka.chess — Chess Tactics & Puzzle Trainer (Web + Android)
 
-A responsive, 100% client-side Chess Tactics & Puzzle Training web application engineered for both desktop and mobile screens and designed to deploy cleanly to **GitHub Pages**.
+A unified **Material Design 3 (`#A78BFA` Amethyst)** Chess Tactics & Puzzle Training platform spanning:
+1. **Web App (GitHub Pages):** https://mohammed-el-baraka.github.io/baraka.chess/
+2. **Android App (Flutter + Kotlin):** `mobile/baraka_chess_app` (`com.barakachess.app`, `minSdk = 24`, `targetSdk = 36`)
 
-Built with **React**, **TypeScript**, **Vite**, **Tailwind CSS**, **`chess.js`** (rules & move validation), and **`@lichess-org/chessground`** (Lichess's touch-capable board engine).
-
----
-
-## Features
-
-- **Authentic Puzzle Flow (Lichess Format)**
-  - Loads positions from FEN, automatically plays the opponent's setup move with smooth animation and audio feedback, and prompts the side to move and tactical objective.
-  - Real move legality & solution validation via `chess.js` (including automatic acceptance of alternate immediate checkmates and accessible **pawn promotion** selection for Queen, Rook, Bishop, and Knight).
-  - Multi-move puzzle auto-responses, progressive 2-step **Hint** arrows/highlights, immediate **Retry**, full **Solution** step-through (`|<` `<` `>` `>|`), and an interactive **Analyze Position** sandbox for exploring variations freely.
-- **Three Training Modes**
-  - **Rated Adaptive:** Glicko-inspired Elo rating that dynamically loads puzzle shards around your current rating and updates after each attempt.
-  - **Themes & Rating Filter:** Filter by tactical motifs (*Fork, Pin, Skewer, Discovered Attack, Double Check, Back Rank Mate, Smothered Mate, Mate in 1/2/3, Sacrifice, Deflection, Attraction, Promotion, Trapped Piece, Intermezzo, X-Ray, Quiet Move, Endgame*) and rating range.
-  - **Mistakes & Weaknesses:** Missed or revealed puzzles automatically enter your review queue until solved cleanly, alongside a weakest-themes breakdown.
-- **Mobile & Desktop Ergonomics**
-  - **Desktop:** Spacious zero-scroll split workspace with the chessboard prominent on the left/center and live status, move history, and controls on the right.
-  - **Mobile:** `touch-action: none` prevents accidental scrolling/zooming while dragging pieces; supports **both** tap-to-select/tap-to-move and drag-and-drop, paired with a thumb-friendly bottom bar and slide-over drawers.
-- **Visual Polish & Synthesized Audio**
-  - Dark & Light UI themes, 5 crisp board palettes (*Walnut, Slate, Emerald, Marble, Obsidian*), 3 piece styles, and subtle zero-dependency Web Audio sound effects with mute toggle.
-- **Local Persistence & Portability**
-  - Saves puzzle rating, streaks, solved/failed history, theme accuracy, mistake queue, and preferences in `localStorage`, with one-click **JSON Export / Import** backup.
+Both platforms share the exact same **Lichess Open Database (CC0)** puzzle schema, compact rating-band JSON shards, Amethyst board palette (`#F3EFFD` / `#A78BFA`), Material 3 color tokens, and JSON progress backup format.
 
 ---
 
-## Quick Start
+## Visual Identity (Material Design 3 + `#A78BFA`)
+
+- **Dark Mode:** Background `#0F0D1A`, Card/Surface `#1A162B`, Elevated Surface `#241E3A`, Primary `#A78BFA`, Primary Container `#3B2D6E`, On-Surface `#F5F3FF`
+- **Light Mode:** Background `#FAF8FF`, Card/Surface `#FFFFFF`, Primary `#7C3AED`, Primary Container `#EDE9FE`, On-Surface `#1E1B2E`
+- **Default Board Palette — Amethyst:** Light `#F3EFFD`, Dark `#A78BFA`, Last Move `rgba(253, 224, 71, 0.45)`, Legal Move `rgba(76, 29, 149, 0.35)`, Selected `rgba(124, 58, 237, 0.40)`, Check `#EF4444` glow (plus *Walnut, Slate, Emerald, Marble, Obsidian* selectable in Settings).
+
+---
+
+## Web App Quick Start
 
 ```bash
 npm install
 npm run dev
 ```
 
-Useful commands:
+Verification & build scripts:
 
 ```bash
-npm run build          # Type-check and build production static bundle into dist/
-npm run preview        # Preview the production build locally
-npm test               # Run unit tests (engine, rating, storage, loader, dataset)
 npm run build:puzzles  # Rebuild public/puzzles/ shards from scripts/sample-puzzles.csv
-npm run verify:puzzles # Validate manifest integrity & chess.js legality of every puzzle
+npm run verify:puzzles # Validate manifest integrity & chess.js legality of all puzzles
+npm test               # Run Vitest suite (engine, rating, storage, loader, dataset)
+npm run build          # Type-check and build production static bundle into dist/
 ```
 
-A verified starter dataset (**120 puzzles across all 8 rating bands from 610 to 2380 and 24 themes**) is bundled in `public/puzzles/` so the app runs out of the box immediately.
+### Ingesting the Open Lichess Puzzle Database (CC0)
 
----
-
-## Ingesting the Open Lichess Puzzle Database
-
-Chessy uses the open [Lichess Puzzle Database](https://database.lichess.org/#puzzles) (CC0 Public Domain) CSV schema:
-
-```text
-PuzzleId,FEN,Moves,Rating,RatingDeviation,Popularity,NbPlays,Themes,GameUrl,OpeningTags
-```
-
-Because the raw Lichess CSV exceeds 1 GB (~4.5M+ puzzles), pushing it raw to GitHub will fail and loading it in a browser will stall. Instead, `scripts/build-puzzles.mjs` streams the file in constant memory, filters for high-quality puzzles, and shards them into compact JSON chunks indexed by `public/puzzles/manifest.json`.
-
-### Option A — Bundle 10,000–50,000 High-Quality Puzzles Directly on GitHub Pages
-
-1. Download the Lichess puzzle archive from [database.lichess.org/#puzzles](https://database.lichess.org/#puzzles) (`lichess_db_puzzle.csv.zst`, ~250 MB compressed).
-2. Make sure `zstd` is installed (`brew install zstd` on macOS, `sudo apt install zstd` on Linux), or decompress it to `lichess_db_puzzle.csv` first.
-3. Run the streaming sharding pipeline (example: keep the top **3,000** highest-popularity puzzles per rating band = **~24,000 puzzles** split into ~150 KB JSON chunks, ~35 KB gzipped each):
+Download `lichess_db_puzzle.csv.zst` from [database.lichess.org/#puzzles](https://database.lichess.org/#puzzles) and run the streaming sharding pipeline:
 
 ```bash
 node scripts/build-puzzles.mjs \
@@ -72,105 +45,59 @@ node scripts/build-puzzles.mjs \
   --min-plays 500 \
   --max-per-band 3000 \
   --max-per-shard 1000
-```
-
-4. Verify the generated shards:
-
-```bash
 npm run verify:puzzles
 ```
 
-5. Commit `public/puzzles/` (raw `.csv` / `.csv.zst` files are already gitignored in `.gitignore`) and push to `main`.
+- Raw `.csv` and `.csv.zst` files are gitignored automatically so huge dumps never break repository pushes.
+- For hosting 100,000+ puzzles externally (Cloudflare R2 / S3 / jsDelivr), set `VITE_PUZZLE_DATA_URL` in GitHub Actions variables or paste the shard directory URL into **Settings → External Shard Base URL** in either the web or Android app.
 
-### Option B — Host Hundreds of Thousands of Shards Externally (CDN / R2 / GitHub Release)
+### GitHub Pages Deployment
 
-If you want to serve 200,000–1,000,000+ sharded puzzles without bloating your Git repository:
+The workflow at [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) automatically builds and deploys `dist/` to GitHub Pages on push to `main`:
+- Live URL: **https://mohammed-el-baraka.github.io/baraka.chess/**
+- Rename your GitHub repo to `baraka.chess` (or keep `VITE_BASE_PATH="/baraka.chess/"`) and set **Settings → Pages → Source: GitHub Actions**.
 
-1. Generate shards into an external output folder (e.g. `tmp/puzzles-large`):
+---
+
+## Android App (`mobile/baraka_chess_app`)
+
+Built with **Flutter (Dart) + Kotlin** (`com.barakachess.app`, `minSdk = 24`, `targetSdk = 36`, `useMaterial3: true`), featuring:
+- Offline-first bundled verified puzzle shards (`assets/puzzles/`) + optional external shard URL override
+- Full chess rules & interactive board (`dartchess` + `chessground`) supporting tap-to-move, drag-and-drop, smooth animations, arrows, and pawn promotion (`Q/R/B/N`)
+- Rated Adaptive, Themes & Rating Filter, and Mistakes & Weaknesses modes
+- 2-step hints, retry, solution step-through (`|< < > >|`), free Analyze Position mode, haptics/audio toggles, `SharedPreferences` local storage, JSON export/import backup, and About screen crediting Lichess (CC0)
+
+### Build & Test Commands
 
 ```bash
-node scripts/build-puzzles.mjs \
-  --input path/to/lichess_db_puzzle.csv.zst \
-  --output tmp/puzzles-large \
-  --min-popularity 85 \
-  --min-plays 200 \
-  --max-per-band 50000 \
-  --max-per-shard 2000
+cd mobile/baraka_chess_app
+flutter pub get
+flutter analyze
+flutter test
+flutter build appbundle --release
 ```
 
-2. Upload `manifest.json` and all `band-*.json` shard files to any CORS-enabled static host (Cloudflare R2, S3 + CloudFront, jsDelivr, or a dedicated static data repo).
-3. Point Chessy to that directory either:
-   - **At build time (CI/Pages):** Set a GitHub Actions repository variable `VITE_PUZZLE_DATA_URL` (e.g. `https://cdn.example.com/chessy-puzzles`), OR
-   - **At runtime:** Open **Settings → External Shard Base URL** in the app UI and paste your shard directory URL.
+### Release Signing (`key.properties`)
 
-The client only downloads `manifest.json` on startup, then fetches individual rating-band shards **on demand** based on your current rating or selected theme/rating filters.
-
-### Compact Shard Format
-
-Each shard encodes puzzles as compact tuples to reduce static JSON size by ~40%:
-
-```json
-{
-  "version": 1,
-  "id": "band-1400-1599",
-  "minRating": 1400,
-  "maxRating": 1599,
-  "count": 1000,
-  "fields": ["id", "fen", "moves", "rating", "rd", "popularity", "themes", "openingTags", "gameUrl"],
-  "puzzles": [
-    ["00sHx", "q3k1nr/1pp1nQpp/3p4/1P2p3/4P3/B1PP1b2/B5PP/5K2 b k - 0 17", "e8d7 a2e6 d7d8 f7f8", 1760, 80, 96, ["mate", "mateIn2", "middlegame"], ["Italian_Game"], "https://lichess.org/..."]
-  ]
-}
-```
-
----
-
-## Deploying to GitHub Pages
-
-This repository includes a ready-to-use GitHub Actions workflow at [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml).
-
-1. Push this repository to GitHub (default branch `main`).
-2. In your GitHub repository, open **Settings → Pages**.
-3. Under **Build and deployment → Source**, select **GitHub Actions**.
-4. Push any commit to `main` (or run **Actions → Deploy Chessy to GitHub Pages → Run workflow**).
-
-The workflow automatically:
-- Installs dependencies and verifies the puzzle dataset + unit tests.
-- Sets `VITE_BASE_PATH` automatically to `/` for user sites (`<user>.github.io`) or `/<repo-name>/` for project sites (`<user>.github.io/<repo-name>/`).
-- Builds `dist/` and deploys directly to GitHub Pages with zero backend requirements.
-
----
-
-## Keyboard Shortcuts (Desktop)
-
-| Key | Action |
-| --- | --- |
-| `H` | Show progressive Hint (piece highlight → move arrow) |
-| `R` | Retry current puzzle |
-| `S` | Reveal full solution |
-| `A` | Toggle Analyze Position sandbox |
-| `F` | Flip board orientation |
-| `←` / `→` | Step backward / forward through moves |
-| `Space` / `Enter` | Load Next Puzzle (once solved or revealed) |
-| `Q` `R` `B` `N` / `Esc` | Pick promotion piece / cancel promotion |
+1. Generate your upload keystore (keep it outside Git!):
+   ```bash
+   keytool -genkey -v -keystore ~/baraka-chess-upload.jks \
+     -keyalg RSA -keysize 2048 -validity 10000 -alias upload
+   ```
+2. Copy `mobile/baraka_chess_app/android/key.properties.example` to `mobile/baraka_chess_app/android/key.properties` and fill in your keystore path and passwords (`key.properties` and `*.jks` are gitignored).
+3. Run `flutter build appbundle --release` to produce `mobile/baraka_chess_app/build/app/outputs/bundle/release/app-release.aab`.
 
 ---
 
 ## Project Structure
 
 ```text
-├── .github/workflows/deploy.yml   # Automated GitHub Pages CI/CD
-├── public/puzzles/                # Starter manifest.json + rating-band JSON shards
-├── scripts/
-│   ├── build-puzzles.mjs          # Streaming Lichess CSV/.zst -> sharded JSON pipeline
-│   ├── verify-dataset.mjs         # Dataset manifest & chess.js legality verifier
-│   └── sample-puzzles.csv         # 120 verified starter puzzles in Lichess CSV format
-├── src/
-│   ├── components/                # ChessBoard, Header, ControlPanel, Drawers & Modals
-│   ├── data/themes.ts             # Tactical theme catalog, labels, objective cues
-│   ├── hooks/usePuzzleSession.ts  # Puzzle state machine, auto-replies, hints, analysis
-│   ├── lib/                       # chessEngine, puzzleLoader, rating, storage, audio
-│   ├── styles/board-themes.css    # 5 board palettes, piece styles & touch ergonomics
-│   └── types/puzzle.ts            # Shared TypeScript types
-└── vite.config.ts                 # GitHub Pages base-path & chunking config
+├── .github/workflows/deploy.yml        # Automated GitHub Pages deployment
+├── public/
+│   ├── favicon.svg                     # baraka.chess squircle Knight icon
+│   ├── manifest.webmanifest            # Web App Manifest (#0F0D1A / #A78BFA)
+│   └── puzzles/                        # manifest.json + 8 rating-band JSON shards
+├── scripts/                            # Lichess CSV/.zst sharder & dataset verifier
+├── src/                                # baraka.chess React + TypeScript M3 web app
+└── mobile/baraka_chess_app/            # baraka.chess Flutter + Kotlin Android app
 ```
