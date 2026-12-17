@@ -42,26 +42,26 @@
   display: none;
 }
 
-/* Default Interactive Highlights (Amethyst M3 Specification) */
+/* Default Interactive Highlights (Forest & Gold Palette) */
 .baraka-board-shell cg-board square.move-dest {
-  background: radial-gradient(rgba(76, 29, 149, 0.35) 22%, transparent 24%);
+  background: radial-gradient(rgba(24, 77, 56, 0.42) 22%, transparent 24%);
 }
 
 .baraka-board-shell cg-board square.oc.move-dest {
-  background: radial-gradient(transparent 0%, transparent 75%, rgba(76, 29, 149, 0.42) 77%);
+  background: radial-gradient(transparent 0%, transparent 75%, rgba(24, 77, 56, 0.46) 77%);
 }
 
 .baraka-board-shell cg-board square.move-dest:hover,
 .baraka-board-shell cg-board square.move-dest.hover {
-  background: rgba(124, 58, 237, 0.25);
+  background: rgba(35, 99, 73, 0.28);
 }
 
 .baraka-board-shell cg-board square.selected {
-  background-color: rgba(124, 58, 237, 0.4);
+  background-color: rgba(35, 99, 73, 0.42);
 }
 
 .baraka-board-shell cg-board square.last-move {
-  background-color: rgba(253, 224, 71, 0.45);
+  background-color: rgba(219, 188, 123, 0.52);
 }
 
 .baraka-board-shell cg-board square.check {
@@ -74,32 +74,32 @@
 }
 
 /* =========================================================================
-   Board Color Palettes (Default: Amethyst + 5 Classics)
+   Board Color Palettes (Default: Forest + 5 Classics)
    Uses exact 2x2 conic-gradient tiles (25% x 25% -> 8x8) with light top-left (a8).
    ========================================================================= */
 
-/* 0. Amethyst (baraka.chess Signature Default: #F3EFFD / #A78BFA) */
-.board-theme-amethyst cg-board {
-  background-color: #F3EFFD;
+/* 0. Forest (baraka.chess Signature Default: #EDF3E8 Soft Sage / #4B8062 Sage Green) */
+.board-theme-forest cg-board {
+  background-color: #EDF3E8;
   background-image: conic-gradient(
-    #A78BFA 0% 25%,
-    #F3EFFD 25% 50%,
-    #A78BFA 50% 75%,
-    #F3EFFD 75% 100%
+    #4B8062 0% 25%,
+    #EDF3E8 25% 50%,
+    #4B8062 50% 75%,
+    #EDF3E8 75% 100%
   );
   background-size: 25% 25%;
 }
-.board-theme-amethyst .orientation-white .ranks :nth-child(odd),
-.board-theme-amethyst .orientation-white .files :nth-child(even),
-.board-theme-amethyst .orientation-black .ranks :nth-child(even),
-.board-theme-amethyst .orientation-black .files :nth-child(odd) {
-  color: #5B21B6;
+.board-theme-forest .orientation-white .ranks :nth-child(odd),
+.board-theme-forest .orientation-white .files :nth-child(even),
+.board-theme-forest .orientation-black .ranks :nth-child(even),
+.board-theme-forest .orientation-black .files :nth-child(odd) {
+  color: #236349;
 }
-.board-theme-amethyst .orientation-white .ranks :nth-child(even),
-.board-theme-amethyst .orientation-white .files :nth-child(odd),
-.board-theme-amethyst .orientation-black .ranks :nth-child(odd),
-.board-theme-amethyst .orientation-black .files :nth-child(even) {
-  color: #FAF8FF;
+.board-theme-forest .orientation-white .ranks :nth-child(even),
+.board-theme-forest .orientation-white .files :nth-child(odd),
+.board-theme-forest .orientation-black .ranks :nth-child(odd),
+.board-theme-forest .orientation-black .files :nth-child(even) {
+  color: #FAFAF7;
 }
 
 /* 1. Classic Walnut */
@@ -150,31 +150,28 @@
   color: #eef4fa;
 }
 
-/* 3. Tournament Emerald */
-.board-theme-emerald cg-board {
-  background-color: #eeeed2;
+/* 3. Amethyst */
+.board-theme-amethyst cg-board {
+  background-color: #F3EFFD;
   background-image: conic-gradient(
-    #769656 0% 25%,
-    #eeeed2 25% 50%,
-    #769656 50% 75%,
-    #eeeed2 75% 100%
+    #A78BFA 0% 25%,
+    #F3EFFD 25% 50%,
+    #A78BFA 50% 75%,
+    #F3EFFD 75% 100%
   );
   background-size: 25% 25%;
 }
-.board-theme-emerald cg-board square.last-move {
-  background-color: rgba(246, 246, 105, 0.56);
+.board-theme-amethyst .orientation-white .ranks :nth-child(odd),
+.board-theme-amethyst .orientation-white .files :nth-child(even),
+.board-theme-amethyst .orientation-black .ranks :nth-child(even),
+.board-theme-amethyst .orientation-black .files :nth-child(odd) {
+  color: #5B21B6;
 }
-.board-theme-emerald .orientation-white .ranks :nth-child(odd),
-.board-theme-emerald .orientation-white .files :nth-child(even),
-.board-theme-emerald .orientation-black .ranks :nth-child(even),
-.board-theme-emerald .orientation-black .files :nth-child(odd) {
-  color: #55733b;
-}
-.board-theme-emerald .orientation-white .ranks :nth-child(even),
-.board-theme-emerald .orientation-white .files :nth-child(odd),
-.board-theme-emerald .orientation-black .ranks :nth-child(odd),
-.board-theme-emerald .orientation-black .files :nth-child(even) {
-  color: #f4f4dc;
+.board-theme-amethyst .orientation-white .ranks :nth-child(even),
+.board-theme-amethyst .orientation-white .files :nth-child(odd),
+.board-theme-amethyst .orientation-black .ranks :nth-child(odd),
+.board-theme-amethyst .orientation-black .files :nth-child(even) {
+  color: #FAF8FF;
 }
 
 /* 4. Warm Marble */
@@ -213,7 +210,7 @@
   background-size: 25% 25%;
 }
 .board-theme-obsidian cg-board square.last-move {
-  background-color: rgba(167, 139, 250, 0.4);
+  background-color: rgba(170, 212, 173, 0.42);
 }
 .board-theme-obsidian .orientation-white .ranks :nth-child(odd),
 .board-theme-obsidian .orientation-white .files :nth-child(even),
@@ -246,7 +243,6 @@
   filter: sepia(0.22) brightness(1.05) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3));
 }
 
-/* Subtle shake animation on wrong move */
 @keyframes board-wrong-shake {
   0%, 100% {
     transform: translateX(0);

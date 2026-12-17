@@ -4,52 +4,74 @@ import 'package:material_ui/material_ui.dart';
 import '../models/puzzle.dart';
 
 class BarakaColors {
-  // Primary seed / accent
-  static const Color seed = Color(0xFFA78BFA);
+  // Brand core 5
+  static const Color forestGreen = Color(0xFF236349);
+  static const Color deepGreen = Color(0xFF184D38);
+  static const Color sageGreen = Color(0xFF4B8062);
+  static const Color warmIvory = Color(0xFFFAFAF7);
+  static const Color softSage = Color(0xFFEDF3E8);
+  static const Color darkCharcoal = Color(0xFF202B27);
 
-  // Dark surface tokens
-  static const Color darkBg = Color(0xFF0F0D1A);
-  static const Color darkSurface = Color(0xFF1A162B);
-  static const Color darkElevated = Color(0xFF241E3A);
-  static const Color darkPrimary = Color(0xFFA78BFA);
-  static const Color darkPrimaryContainer = Color(0xFF3B2D6E);
-  static const Color darkOnSurface = Color(0xFFF5F3FF);
-  static const Color darkMuted = Color(0xFFA9A2C6);
-
-  // Light surface tokens
-  static const Color lightBg = Color(0xFFFAF8FF);
+  // Light mode exact tokens
+  static const Color lightBg = warmIvory;
   static const Color lightSurface = Color(0xFFFFFFFF);
-  static const Color lightElevated = Color(0xFFF3EFFD);
-  static const Color lightPrimary = Color(0xFF7C3AED);
-  static const Color lightPrimaryContainer = Color(0xFFEDE9FE);
-  static const Color lightOnSurface = Color(0xFF1E1B2E);
-  static const Color lightMuted = Color(0xFF5B5478);
+  static const Color lightElevated = softSage;
+  static const Color lightPrimary = forestGreen;
+  static const Color lightPrimaryContainer = softSage;
+  static const Color lightOnSurface = darkCharcoal;
+  static const Color lightSecondaryText = Color(0xFF52605A);
+  static const Color lightMutedText = Color(0xFF63716A);
+  static const Color lightBorder = Color(0xFFE2E6DE);
+  static const Color lightGold = Color(0xFF95692D);
+  static const Color lightPaleGold = Color(0xFFFAF3E7);
+
+  // Dark mode exact tokens
+  static const Color darkPrimary = Color(0xFFAAD4AD);
+  static const Color darkLightGreen = Color(0xFFBCE1B9);
+  static const Color darkHoverGreen = Color(0xFFC4E6C2);
+  static const Color darkBg = Color(0xFF151C18);
+  static const Color darkSurface = Color(0xFF1C261F);
+  static const Color darkSecondarySurface = Color(0xFF202B23);
+  static const Color darkPrimaryContainer = Color(0xFF26362A);
+  static const Color darkOnSurface = Color(0xFFEEF3E9);
+  static const Color darkSecondaryText = Color(0xFFBECABE);
+  static const Color darkMutedText = Color(0xFFA5B4A5);
+  static const Color darkBorder = Color(0xFF344237);
+  static const Color darkGold = Color(0xFFDBBC7B);
 
   // Semantic accents
   static const Color success = Color(0xFF10B981);
   static const Color error = Color(0xFFEF4444);
-  static const Color warning = Color(0xFFF59E0B);
+
+  static Color goldFor(BuildContext context) {
+    return Theme.of(context).brightness == Brightness.dark
+        ? darkGold
+        : lightGold;
+  }
 }
 
 ThemeData buildBarakaDarkTheme() {
   final scheme = ColorScheme.fromSeed(
-    seedColor: BarakaColors.seed,
+    seedColor: BarakaColors.forestGreen,
     brightness: Brightness.dark,
   ).copyWith(
     surface: BarakaColors.darkSurface,
     surfaceContainerLowest: BarakaColors.darkBg,
     surfaceContainerLow: BarakaColors.darkSurface,
     surfaceContainer: BarakaColors.darkSurface,
-    surfaceContainerHigh: BarakaColors.darkElevated,
-    surfaceContainerHighest: BarakaColors.darkElevated,
+    surfaceContainerHigh: BarakaColors.darkSecondarySurface,
+    surfaceContainerHighest: BarakaColors.darkPrimaryContainer,
     primary: BarakaColors.darkPrimary,
     onPrimary: BarakaColors.darkBg,
     primaryContainer: BarakaColors.darkPrimaryContainer,
     onPrimaryContainer: BarakaColors.darkOnSurface,
+    secondary: BarakaColors.darkLightGreen,
+    tertiary: BarakaColors.darkGold,
     onSurface: BarakaColors.darkOnSurface,
-    onSurfaceVariant: BarakaColors.darkMuted,
+    onSurfaceVariant: BarakaColors.darkSecondaryText,
     error: BarakaColors.error,
-    outlineVariant: BarakaColors.darkPrimary.withValues(alpha: 0.18),
+    outline: BarakaColors.darkBorder,
+    outlineVariant: BarakaColors.darkBorder,
   );
 
   return ThemeData(
@@ -69,7 +91,7 @@ ThemeData buildBarakaDarkTheme() {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: BarakaColors.darkPrimary.withValues(alpha: 0.16)),
+        side: const BorderSide(color: BarakaColors.darkBorder),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
@@ -95,12 +117,12 @@ ThemeData buildBarakaDarkTheme() {
         }),
         foregroundColor: WidgetStateProperty.resolveWith((states) {
           if (states.contains(WidgetState.selected)) {
-            return BarakaColors.darkOnSurface;
+            return BarakaColors.darkPrimary;
           }
-          return BarakaColors.darkMuted;
+          return BarakaColors.darkSecondaryText;
         }),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: BarakaColors.darkPrimary.withValues(alpha: 0.22)),
+        side: const WidgetStatePropertyAll(
+          BorderSide(color: BarakaColors.darkBorder),
         ),
       ),
     ),
@@ -109,7 +131,7 @@ ThemeData buildBarakaDarkTheme() {
 
 ThemeData buildBarakaLightTheme() {
   final scheme = ColorScheme.fromSeed(
-    seedColor: BarakaColors.seed,
+    seedColor: BarakaColors.forestGreen,
     brightness: Brightness.light,
   ).copyWith(
     surface: BarakaColors.lightSurface,
@@ -122,10 +144,13 @@ ThemeData buildBarakaLightTheme() {
     onPrimary: Colors.white,
     primaryContainer: BarakaColors.lightPrimaryContainer,
     onPrimaryContainer: BarakaColors.lightOnSurface,
+    secondary: BarakaColors.sageGreen,
+    tertiary: BarakaColors.lightGold,
     onSurface: BarakaColors.lightOnSurface,
-    onSurfaceVariant: BarakaColors.lightMuted,
+    onSurfaceVariant: BarakaColors.lightSecondaryText,
     error: BarakaColors.error,
-    outlineVariant: BarakaColors.lightPrimary.withValues(alpha: 0.16),
+    outline: BarakaColors.lightBorder,
+    outlineVariant: BarakaColors.lightBorder,
   );
 
   return ThemeData(
@@ -145,7 +170,7 @@ ThemeData buildBarakaLightTheme() {
       elevation: 0,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(18),
-        side: BorderSide(color: BarakaColors.lightPrimary.withValues(alpha: 0.14)),
+        side: const BorderSide(color: BarakaColors.lightBorder),
       ),
     ),
     bottomSheetTheme: const BottomSheetThemeData(
@@ -173,10 +198,10 @@ ThemeData buildBarakaLightTheme() {
           if (states.contains(WidgetState.selected)) {
             return Colors.white;
           }
-          return BarakaColors.lightMuted;
+          return BarakaColors.lightSecondaryText;
         }),
-        side: WidgetStatePropertyAll(
-          BorderSide(color: BarakaColors.lightPrimary.withValues(alpha: 0.2)),
+        side: const WidgetStatePropertyAll(
+          BorderSide(color: BarakaColors.lightBorder),
         ),
       ),
     ),
@@ -202,9 +227,9 @@ class BoardPaletteSpec {
 ChessboardColorScheme _makeSolidScheme({
   required Color light,
   required Color dark,
-  Color lastMove = const Color.fromRGBO(253, 224, 71, 0.45),
-  Color selected = const Color.fromRGBO(124, 58, 237, 0.40),
-  Color validMoves = const Color.fromRGBO(76, 29, 149, 0.35),
+  Color lastMove = const Color.fromRGBO(219, 188, 123, 0.52),
+  Color selected = const Color.fromRGBO(35, 99, 73, 0.42),
+  Color validMoves = const Color.fromRGBO(24, 77, 56, 0.42),
 }) {
   return ChessboardColorScheme(
     lightSquare: light,
@@ -228,22 +253,22 @@ ChessboardColorScheme _makeSolidScheme({
     lastMove: HighlightDetails(solidColor: lastMove),
     selected: HighlightDetails(solidColor: selected),
     validMoves: validMoves,
-    validPremoves: const Color.fromRGBO(124, 58, 237, 0.25),
+    validPremoves: const Color.fromRGBO(35, 99, 73, 0.25),
   );
 }
 
 final List<BoardPaletteSpec> kBoardPalettes = [
   BoardPaletteSpec(
-    id: BoardThemeId.amethyst,
-    label: 'Amethyst',
-    light: const Color(0xFFF3EFFD),
-    dark: const Color(0xFFA78BFA),
+    id: BoardThemeId.forest,
+    label: 'Forest',
+    light: const Color(0xFFEDF3E8),
+    dark: const Color(0xFF4B8062),
     scheme: _makeSolidScheme(
-      light: const Color(0xFFF3EFFD),
-      dark: const Color(0xFFA78BFA),
-      lastMove: const Color.fromRGBO(253, 224, 71, 0.45),
-      selected: const Color.fromRGBO(124, 58, 237, 0.40),
-      validMoves: const Color.fromRGBO(76, 29, 149, 0.35),
+      light: const Color(0xFFEDF3E8),
+      dark: const Color(0xFF4B8062),
+      lastMove: const Color.fromRGBO(219, 188, 123, 0.52),
+      selected: const Color.fromRGBO(35, 99, 73, 0.42),
+      validMoves: const Color.fromRGBO(24, 77, 56, 0.42),
     ),
   ),
   BoardPaletteSpec(
@@ -267,14 +292,16 @@ final List<BoardPaletteSpec> kBoardPalettes = [
     ),
   ),
   BoardPaletteSpec(
-    id: BoardThemeId.emerald,
-    label: 'Emerald',
-    light: const Color(0xFFEEEED2),
-    dark: const Color(0xFF769656),
+    id: BoardThemeId.amethyst,
+    label: 'Amethyst',
+    light: const Color(0xFFF3EFFD),
+    dark: const Color(0xFFA78BFA),
     scheme: _makeSolidScheme(
-      light: const Color(0xFFEEEED2),
-      dark: const Color(0xFF769656),
-      lastMove: const Color.fromRGBO(246, 246, 105, 0.56),
+      light: const Color(0xFFF3EFFD),
+      dark: const Color(0xFFA78BFA),
+      lastMove: const Color.fromRGBO(253, 224, 71, 0.45),
+      selected: const Color.fromRGBO(124, 58, 237, 0.40),
+      validMoves: const Color.fromRGBO(76, 29, 149, 0.35),
     ),
   ),
   BoardPaletteSpec(
@@ -295,7 +322,7 @@ final List<BoardPaletteSpec> kBoardPalettes = [
     scheme: _makeSolidScheme(
       light: const Color(0xFF8C96A6),
       dark: const Color(0xFF434C5C),
-      lastMove: const Color.fromRGBO(167, 139, 250, 0.42),
+      lastMove: const Color.fromRGBO(170, 212, 173, 0.42),
     ),
   ),
 ];

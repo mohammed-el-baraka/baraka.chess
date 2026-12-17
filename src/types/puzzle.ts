@@ -76,7 +76,7 @@ export interface FilterOptions {
   unseenOnly: boolean;
 }
 
-export type BoardThemeId = 'amethyst' | 'walnut' | 'slate' | 'emerald' | 'marble' | 'obsidian';
+export type BoardThemeId = 'forest' | 'walnut' | 'slate' | 'amethyst' | 'marble' | 'obsidian';
 export type PieceThemeId = 'cburnett' | 'contrast' | 'warm';
 export type AppThemeMode = 'dark' | 'light';
 

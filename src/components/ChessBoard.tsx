@@ -240,7 +240,7 @@ export function ChessBoard({
 
   return (
     <div
-      className={`${shellClasses} rounded-2xl shadow-[0_14px_40px_rgba(15,13,26,0.42)] ring-1 ring-[#7C3AED]/15 dark:ring-[#A78BFA]/20`}
+      className={`${shellClasses} rounded-2xl shadow-[0_14px_40px_rgba(15,13,26,0.42)] ring-1 ring-[#236349]/15 dark:ring-[#AAD4AD]/20`}
       data-testid="chess-board"
     >
       <div ref={containerRef} className="w-full h-full" />
@@ -255,17 +255,17 @@ export function ChessBoard({
           onClick={onCancelPromotion}
         >
           <div
-            className="w-full max-w-[300px] rounded-2xl bg-white dark:bg-[#1A162B] border border-[#7C3AED]/20 dark:border-[#A78BFA]/25 shadow-2xl p-4"
+            className="w-full max-w-[300px] rounded-2xl bg-white dark:bg-[#1C261F] border border-[#236349]/20 dark:border-[#AAD4AD]/25 shadow-2xl p-4"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
-              <p className="text-sm font-semibold text-[#1E1B2E] dark:text-[#F5F3FF]">
+              <p className="text-sm font-semibold text-[#202B27] dark:text-[#EEF3E9]">
                 Promote pawn to
               </p>
               <button
                 type="button"
                 onClick={onCancelPromotion}
-                className="text-xs font-medium text-[#5B5478] hover:text-[#1E1B2E] dark:text-[#A9A2C6] dark:hover:text-[#F5F3FF] px-2 py-1 rounded-lg hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
+                className="text-xs font-medium text-[#52605A] hover:text-[#202B27] dark:text-[#BECABE] dark:hover:text-[#EEF3E9] px-2 py-1 rounded-lg hover:bg-[#EDF3E8] dark:hover:bg-[#202B23]"
               >
                 Cancel
               </button>
@@ -277,13 +277,13 @@ export function ChessBoard({
                   type="button"
                   onClick={() => onSelectPromotion(symbol)}
                   aria-label={`Promote to ${label}`}
-                  className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/20 bg-[#FAF8FF] dark:bg-[#241E3A] hover:border-[#7C3AED] dark:hover:border-[#A78BFA] hover:bg-[#EDE9FE] dark:hover:bg-[#3B2D6E] active:scale-95 transition-all p-2 focus:outline-none focus:ring-2 focus:ring-[#A78BFA]"
+                  className="group flex flex-col items-center justify-center gap-1 rounded-xl border border-[#E2E6DE] dark:border-[#344237] bg-[#FAFAF7] dark:bg-[#202B23] hover:border-[#236349] dark:hover:border-[#AAD4AD] hover:bg-[#EDF3E8] dark:hover:bg-[#26362A] active:scale-95 transition-all p-2 focus:outline-none focus:ring-2 focus:ring-[#AAD4AD]"
                 >
                   <PieceSvgIcon symbol={symbol} color={pendingPromotion.color} />
-                  <span className="text-[11px] font-semibold text-[#1E1B2E] dark:text-[#F5F3FF] group-hover:text-[#7C3AED] dark:group-hover:text-[#A78BFA]">
+                  <span className="text-[11px] font-semibold text-[#202B27] dark:text-[#EEF3E9] group-hover:text-[#236349] dark:group-hover:text-[#AAD4AD]">
                     {label}
                   </span>
-                  <span className="hidden sm:inline text-[10px] text-[#5B5478] dark:text-[#A9A2C6] font-mono">
+                  <span className="hidden sm:inline text-[10px] text-[#52605A] dark:text-[#BECABE] font-mono">
                     [{keyHint}]
                   </span>
                 </button>

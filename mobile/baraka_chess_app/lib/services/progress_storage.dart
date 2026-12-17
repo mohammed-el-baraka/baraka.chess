@@ -4,7 +4,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/puzzle.dart';
 import 'rating_service.dart';
 
-const String kProgressStorageKey = 'baraka_chess_progress_v1';
+const String kProgressStorageKey = 'baraka_chess_progress_v2';
+const String _legacyProgressStorageKey = 'baraka_chess_progress_v1';
 const int _maxHistoryEntries = 120;
 
 class WeakThemeSummary {
@@ -33,9 +34,22 @@ class ProgressStorage {
     try {
       final prefs = await SharedPreferences.getInstance();
       final raw = prefs.getString(kProgressStorageKey);
-      if (raw == null || raw.isEmpty) return const UserProgress();
-      final result = validateImportedProgressJson(raw);
-      return result.progress ?? const UserProgress();
+      if (raw != null && raw.isNotEmpty) {
+        final result = validateImportedProgressJson(raw);
+        return result.progress ?? const UserProgress();
+      }
+      final legacy = prefs.getString(_legacyProgressStorageKey);
+      if (legacy != null && legacy.isNotEmpty) {
+        final result = validateImportedProgressJson(legacy);
+        if (result.progress != null) {
+          return result.progress!.copyWith(
+            settings: result.progress!.settings.copyWith(
+              boardTheme: BoardThemeId.forest,
+            ),
+          );
+        }
+      }
+      return const UserProgress();
     } catch (_) {
       return const UserProgress();
     }

@@ -12,7 +12,7 @@ enum PuzzleStatus {
   revealed,
 }
 
-enum BoardThemeId { amethyst, walnut, slate, emerald, marble, obsidian }
+enum BoardThemeId { forest, walnut, slate, amethyst, marble, obsidian }
 
 enum PieceThemeId { cburnett, merida, alpha }
 
@@ -194,7 +194,7 @@ class FilterOptions {
 class UserSettings {
   const UserSettings({
     this.themeMode = AppThemePreference.dark,
-    this.boardTheme = BoardThemeId.amethyst,
+    this.boardTheme = BoardThemeId.forest,
     this.pieceTheme = PieceThemeId.cburnett,
     this.soundEnabled = true,
     this.hapticsEnabled = true,
@@ -259,7 +259,7 @@ class UserSettings {
       ),
       boardTheme: BoardThemeId.values.firstWhere(
         (e) => e.name == json['boardTheme'],
-        orElse: () => BoardThemeId.amethyst,
+        orElse: () => BoardThemeId.forest,
       ),
       pieceTheme: PieceThemeId.values.firstWhere(
         (e) => e.name == json['pieceTheme'],

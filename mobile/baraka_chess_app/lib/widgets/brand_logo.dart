@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-/// Custom-drawn baraka.chess squircle Knight icon with #A78BFA bottom-right accent.
+/// Custom-drawn baraka.chess Forest Green & Warm Ivory squircle Knight icon.
 class BarakaBrandLogo extends StatelessWidget {
   const BarakaBrandLogo({super.key, this.size = 34});
 
@@ -21,43 +21,43 @@ class _BarakaLogoPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = size.width / 108.0;
 
-    // Dark indigo/violet squircle with subtle #2E1065 glow
+    // Dark charcoal to Forest green squircle (#202B27 -> #236349)
     final bgRect = Rect.fromLTWH(3 * s, 3 * s, 102 * s, 102 * s);
     final bgRRect = RRect.fromRectAndRadius(bgRect, Radius.circular(26 * s));
     final bgPaint = Paint()
       ..shader = const RadialGradient(
-        center: Alignment(-0.3, -0.45),
-        radius: 0.9,
-        colors: [Color(0xFF2E1065), Color(0xFF1E1B2E)],
+        center: Alignment(-0.32, -0.44),
+        radius: 0.92,
+        colors: [Color(0xFF236349), Color(0xFF202B27)],
       ).createShader(bgRect);
     canvas.drawRRect(bgRRect, bgPaint);
 
-    // Subtle #A78BFA border
+    // Subtle Primary green border (#AAD4AD)
     canvas.drawRRect(
       bgRRect,
       Paint()
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.4 * s
-        ..color = const Color(0x55A78BFA),
+        ..color = const Color(0x55AAD4AD),
     );
 
-    // Bottom-right Amethyst tile accent + subtle adjacent tile
+    // Bottom-right Sage Green (#4B8062) chessboard tile accent
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(64 * s, 64 * s, 28 * s, 28 * s),
         Radius.circular(8 * s),
       ),
-      Paint()..color = const Color(0xFFA78BFA),
+      Paint()..color = const Color(0xFF4B8062),
     );
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTWH(36 * s, 64 * s, 28 * s, 28 * s),
         Radius.circular(6 * s),
       ),
-      Paint()..color = const Color(0x5A3B2D6E),
+      Paint()..color = const Color(0x88184D38),
     );
 
-    // Minimalist Knight silhouette (#F5F3FF)
+    // Minimalist Warm Ivory Knight silhouette (#FAFAF7)
     final knight = Path()
       ..moveTo(31 * s, 82 * s)
       ..lineTo(73 * s, 82 * s)
@@ -67,30 +67,9 @@ class _BarakaLogoPainter extends CustomPainter {
       ..moveTo(36.5 * s, 70 * s)
       ..lineTo(66.5 * s, 70 * s)
       ..lineTo(69.3 * s, 49.5 * s)
-      ..cubicTo(
-        73.3 * s,
-        47 * s,
-        76.5 * s,
-        42.7 * s,
-        76.5 * s,
-        37.3 * s,
-      )
-      ..cubicTo(
-        76.5 * s,
-        29.3 * s,
-        70.1 * s,
-        23 * s,
-        62 * s,
-        23 * s,
-      )
-      ..cubicTo(
-        58.4 * s,
-        23 * s,
-        55.1 * s,
-        24.3 * s,
-        52.5 * s,
-        26.4 * s,
-      )
+      ..cubicTo(73.3 * s, 47 * s, 76.5 * s, 42.7 * s, 76.5 * s, 37.3 * s)
+      ..cubicTo(76.5 * s, 29.3 * s, 70.1 * s, 23 * s, 62 * s, 23 * s)
+      ..cubicTo(58.4 * s, 23 * s, 55.1 * s, 24.3 * s, 52.5 * s, 26.4 * s)
       ..lineTo(44.5 * s, 23 * s)
       ..lineTo(34 * s, 34.8 * s)
       ..lineTo(40.8 * s, 39.6 * s)
@@ -98,13 +77,13 @@ class _BarakaLogoPainter extends CustomPainter {
       ..lineTo(48.2 * s, 45.9 * s)
       ..lineTo(36.5 * s, 70 * s)
       ..close();
-    canvas.drawPath(knight, Paint()..color = const Color(0xFFF5F3FF));
+    canvas.drawPath(knight, Paint()..color = const Color(0xFFFAFAF7));
 
     // Eye detail
     canvas.drawCircle(
       Offset(54 * s, 34.5 * s),
       2.3 * s,
-      Paint()..color = const Color(0xFF1E1B2E),
+      Paint()..color = const Color(0xFF202B27),
     );
   }
 

@@ -86,18 +86,18 @@ class TrainerScreen extends StatelessWidget {
                         color: cs.primary.withValues(alpha: 0.3),
                       ),
                       const SizedBox(width: 5),
-                      const Icon(
+                      Icon(
                         Icons.local_fire_department_rounded,
                         size: 14,
-                        color: BarakaColors.warning,
+                        color: BarakaColors.goldFor(context),
                       ),
                       Text(
                         '${progress.streak}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontWeight: FontWeight.w800,
                           fontSize: 12,
-                          color: BarakaColors.warning,
-                          fontFeatures: [FontFeature.tabularFigures()],
+                          color: BarakaColors.goldFor(context),
+                          fontFeatures: const [FontFeature.tabularFigures()],
                         ),
                       ),
                     ],
@@ -488,7 +488,7 @@ class _FeedbackCard extends StatelessWidget {
         case FeedbackTone.error:
           tint = BarakaColors.error;
         case FeedbackTone.warning:
-          tint = BarakaColors.warning;
+          tint = BarakaColors.goldFor(context);
         case FeedbackTone.info:
           tint = cs.primary;
         case FeedbackTone.neutral:
@@ -516,8 +516,8 @@ class _FeedbackCard extends StatelessWidget {
             height: 30,
             decoration: BoxDecoration(
               color: controller.playerSide == Side.white
-                  ? const Color(0xFFFAF8FF)
-                  : const Color(0xFF1E1B2E),
+                  ? BarakaColors.warmIvory
+                  : BarakaColors.darkCharcoal,
               borderRadius: BorderRadius.circular(9),
               border: Border.all(color: cs.primary.withValues(alpha: 0.35)),
             ),
@@ -528,8 +528,8 @@ class _FeedbackCard extends StatelessWidget {
                 fontSize: 17,
                 height: 1,
                 color: controller.playerSide == Side.white
-                    ? const Color(0xFF1E1B2E)
-                    : const Color(0xFFF5F3FF),
+                    ? BarakaColors.darkCharcoal
+                    : BarakaColors.warmIvory,
               ),
             ),
           ),
@@ -799,7 +799,7 @@ class _BottomActionBar extends StatelessWidget {
           Expanded(
             child: _BarButton(
               icon: Icons.lightbulb_outline_rounded,
-              iconColor: BarakaColors.warning,
+              iconColor: BarakaColors.goldFor(context),
               label: controller.hintLevel == 1 ? 'Move' : 'Hint',
               onTap: hasPuzzle &&
                       controller.status == PuzzleStatus.solving &&

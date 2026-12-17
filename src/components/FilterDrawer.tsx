@@ -71,21 +71,21 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
 
   return (
     <div
-      className="fixed inset-0 z-50 flex justify-end bg-[#0F0D1A]/60 backdrop-blur-[2px]"
+      className="fixed inset-0 z-50 flex justify-end bg-[#151C18]/60 backdrop-blur-[2px]"
       onClick={onClose}
       role="dialog"
       aria-modal="true"
       aria-label="Filter puzzles by tactical theme and rating"
     >
       <div
-        className="w-full max-w-md h-full bg-white dark:bg-[#1A162B] border-l border-[#7C3AED]/15 dark:border-[#A78BFA]/20 shadow-2xl flex flex-col"
+        className="w-full max-w-md h-full bg-white dark:bg-[#1C261F] border-l border-[#E2E6DE] dark:border-[#344237] shadow-2xl flex flex-col"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="px-5 py-4 border-b border-[#7C3AED]/12 dark:border-[#A78BFA]/15 flex items-center justify-between">
+        <div className="px-5 py-4 border-b border-[#E2E6DE] dark:border-[#344237] flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <SlidersHorizontal className="w-4 h-4 text-[#7C3AED] dark:text-[#A78BFA]" />
-            <h2 className="text-base font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
+            <SlidersHorizontal className="w-4 h-4 text-[#236349] dark:text-[#AAD4AD]" />
+            <h2 className="text-base font-bold text-[#202B27] dark:text-[#EEF3E9]">
               Theme & Rating Filter
             </h2>
           </div>
@@ -93,7 +93,7 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
             type="button"
             onClick={onClose}
             aria-label="Close filter drawer"
-            className="p-1.5 rounded-full text-[#5B5478] dark:text-[#A9A2C6] hover:text-[#1E1B2E] dark:hover:text-[#F5F3FF] hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
+            className="p-1.5 rounded-full text-[#52605A] dark:text-[#BECABE] hover:text-[#202B27] dark:hover:text-[#EEF3E9] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23]"
           >
             <X className="w-4 h-4" />
           </button>
@@ -103,7 +103,7 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
         <div className="flex-1 overflow-y-auto slim-scroll p-5 space-y-6">
           {/* Quick Presets */}
           <div>
-            <p className="text-xs font-semibold uppercase tracking-wider text-[#5B5478] dark:text-[#A9A2C6] mb-2">
+            <p className="text-xs font-semibold uppercase tracking-wider text-[#52605A] dark:text-[#BECABE] mb-2">
               Quick Presets
             </p>
             <div className="flex flex-wrap gap-1.5">
@@ -119,7 +119,7 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
                       maxRating: Math.min(maxBound, preset.max),
                     }))
                   }
-                  className="px-3 py-1 rounded-full text-xs font-semibold bg-[#F3EFFD] dark:bg-[#241E3A] hover:bg-[#EDE9FE] dark:hover:bg-[#3B2D6E] text-[#7C3AED] dark:text-[#A78BFA] transition-colors"
+                  className="px-3 py-1 rounded-full text-xs font-semibold bg-[#EDF3E8] dark:bg-[#202B23] hover:bg-[#EDF3E8] dark:hover:bg-[#26362A] text-[#236349] dark:text-[#AAD4AD] transition-colors"
                 >
                   {preset.label}
                 </button>
@@ -128,19 +128,19 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
           </div>
 
           {/* Rating Range */}
-          <div className="rounded-2xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-[#FAF8FF] dark:bg-[#241E3A]/80 p-4 space-y-3">
+          <div className="rounded-2xl border border-[#E2E6DE] dark:border-[#344237] bg-[#FAFAF7] dark:bg-[#202B23]/80 p-4 space-y-3">
             <div className="flex items-center justify-between">
-              <span className="text-xs font-semibold uppercase tracking-wider text-[#5B5478] dark:text-[#A9A2C6]">
+              <span className="text-xs font-semibold uppercase tracking-wider text-[#52605A] dark:text-[#BECABE]">
                 Target Rating Range
               </span>
-              <span className="text-sm font-bold tabular-nums text-[#7C3AED] dark:text-[#A78BFA]">
+              <span className="text-sm font-bold tabular-nums text-[#236349] dark:text-[#AAD4AD]">
                 {draft.minRating} – {draft.maxRating}
               </span>
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               <label className="block">
-                <span className="text-[11px] font-medium text-[#5B5478] dark:text-[#A9A2C6]">
+                <span className="text-[11px] font-medium text-[#52605A] dark:text-[#BECABE]">
                   Min Rating ({draft.minRating})
                 </span>
                 <input
@@ -156,12 +156,12 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
                       minRating: Math.min(val, prev.maxRating - 50),
                     }));
                   }}
-                  className="w-full mt-1 accent-[#7C3AED] dark:accent-[#A78BFA]"
+                  className="w-full mt-1 accent-[#236349] dark:accent-[#AAD4AD]"
                 />
               </label>
 
               <label className="block">
-                <span className="text-[11px] font-medium text-[#5B5478] dark:text-[#A9A2C6]">
+                <span className="text-[11px] font-medium text-[#52605A] dark:text-[#BECABE]">
                   Max Rating ({draft.maxRating})
                 </span>
                 <input
@@ -177,20 +177,20 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
                       maxRating: Math.max(val, prev.minRating + 50),
                     }));
                   }}
-                  className="w-full mt-1 accent-[#7C3AED] dark:accent-[#A78BFA]"
+                  className="w-full mt-1 accent-[#236349] dark:accent-[#AAD4AD]"
                 />
               </label>
             </div>
 
-            <label className="flex items-center justify-between pt-2 border-t border-[#7C3AED]/12 dark:border-[#A78BFA]/15 cursor-pointer">
-              <span className="text-xs font-medium text-[#1E1B2E] dark:text-[#F5F3FF]">
+            <label className="flex items-center justify-between pt-2 border-t border-[#E2E6DE] dark:border-[#344237] cursor-pointer">
+              <span className="text-xs font-medium text-[#202B27] dark:text-[#EEF3E9]">
                 Unseen puzzles only
               </span>
               <input
                 type="checkbox"
                 checked={draft.unseenOnly}
                 onChange={(e) => setDraft((prev) => ({ ...prev, unseenOnly: e.target.checked }))}
-                className="w-4 h-4 rounded accent-[#7C3AED] dark:accent-[#A78BFA]"
+                className="w-4 h-4 rounded accent-[#236349] dark:accent-[#AAD4AD]"
               />
             </label>
           </div>
@@ -198,7 +198,7 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
           {/* Grouped Theme Chips */}
           <div className="space-y-4">
             <div className="flex items-center justify-between">
-              <p className="text-xs font-semibold uppercase tracking-wider text-[#5B5478] dark:text-[#A9A2C6]">
+              <p className="text-xs font-semibold uppercase tracking-wider text-[#52605A] dark:text-[#BECABE]">
                 Tactical Themes{' '}
                 {draft.themes.length > 0 && `(${draft.themes.length} selected)`}
               </p>
@@ -220,7 +220,7 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
               if (items.length === 0) return null;
               return (
                 <div key={category}>
-                  <p className="text-xs font-semibold text-[#1E1B2E] dark:text-[#F5F3FF] mb-2">
+                  <p className="text-xs font-semibold text-[#202B27] dark:text-[#EEF3E9] mb-2">
                     {category}
                   </p>
                   <div className="flex flex-wrap gap-1.5">
@@ -235,8 +235,8 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
                           onClick={() => toggleTheme(item.id)}
                           className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold border transition-all ${
                             active
-                              ? 'border-[#7C3AED] dark:border-[#A78BFA] bg-[#EDE9FE] dark:bg-[#3B2D6E] text-[#7C3AED] dark:text-[#F5F3FF]'
-                              : 'border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#241E3A]/60 text-[#1E1B2E] dark:text-[#F5F3FF] hover:border-[#7C3AED]/40 dark:hover:border-[#A78BFA]/40'
+                              ? 'border-[#236349] dark:border-[#AAD4AD] bg-[#EDF3E8] dark:bg-[#26362A] text-[#236349] dark:text-[#EEF3E9]'
+                              : 'border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#202B23]/60 text-[#202B27] dark:text-[#EEF3E9] hover:border-[#236349]/40 dark:hover:border-[#AAD4AD]/40'
                           }`}
                         >
                           {active && <Check className="w-3 h-3" />}
@@ -255,11 +255,11 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
         </div>
 
         {/* Footer */}
-        <div className="p-4 border-t border-[#7C3AED]/12 dark:border-[#A78BFA]/15 bg-[#FAF8FF] dark:bg-[#0F0D1A] flex items-center justify-between gap-3">
-          <div className="text-xs text-[#5B5478] dark:text-[#A9A2C6] tabular-nums">
+        <div className="p-4 border-t border-[#E2E6DE] dark:border-[#344237] bg-[#FAFAF7] dark:bg-[#151C18] flex items-center justify-between gap-3">
+          <div className="text-xs text-[#52605A] dark:text-[#BECABE] tabular-nums">
             {estimatedMatches !== null ? (
               <>
-                ~<strong className="text-[#1E1B2E] dark:text-[#F5F3FF]">{estimatedMatches}</strong> in matching shards
+                ~<strong className="text-[#202B27] dark:text-[#EEF3E9]">{estimatedMatches}</strong> in matching shards
               </>
             ) : (
               'Dynamic shard loading'
@@ -271,7 +271,7 @@ export function FilterDrawer({ open, manifest, filter, onClose, onApply }: Filte
               onApply(draft);
               onClose();
             }}
-            className="px-5 py-2.5 rounded-full bg-[#7C3AED] hover:bg-[#6D28D9] dark:bg-[#A78BFA] dark:hover:bg-[#C4B5FD] text-white dark:text-[#0F0D1A] text-sm font-bold shadow-sm transition-colors"
+            className="px-5 py-2.5 rounded-full bg-[#236349] hover:bg-[#184D38] dark:bg-[#AAD4AD] dark:hover:bg-[#C4E6C2] text-white dark:text-[#151C18] text-sm font-bold shadow-sm transition-colors"
           >
             Start Practicing
           </button>

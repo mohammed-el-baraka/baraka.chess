@@ -1,11 +1,11 @@
 {
   "name": "baraka.chess — Chess Tactics & Puzzle Trainer",
   "short_name": "baraka.chess",
-  "description": "Adaptive Chess Tactics & Puzzle Trainer powered by Material Design 3 and the open Lichess puzzle format.",
+  "description": "Adaptive Chess Tactics & Puzzle Trainer built with Forest Green & Warm Ivory design and the open Lichess puzzle format.",
   "start_url": "./",
   "display": "standalone",
-  "background_color": "#0F0D1A",
-  "theme_color": "#A78BFA",
+  "background_color": "#151C18",
+  "theme_color": "#236349",
   "icons": [
     {
       "src": "./favicon.svg",

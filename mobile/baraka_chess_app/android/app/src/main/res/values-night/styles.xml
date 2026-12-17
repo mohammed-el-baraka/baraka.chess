@@ -4,6 +4,6 @@
         <item name="android:windowBackground">@drawable/launch_background</item>
     </style>
     <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
-        <item name="android:windowBackground">#0F0D1A</item>
+        <item name="android:windowBackground">#151C18</item>
     </style>
 </resources>

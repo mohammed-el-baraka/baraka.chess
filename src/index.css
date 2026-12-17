@@ -4,28 +4,36 @@
 @custom-variant dark (&:where(.dark, .dark *));
 
 /* =========================================================================
-   baraka.chess — Material Design 3 Color Tokens (Seed: #A78BFA)
+   baraka.chess — Exact Forest Green & Warm Ivory Brand Tokens
    ========================================================================= */
 :root {
-  --m3-bg: #FAF8FF;
-  --m3-surface: #FFFFFF;
-  --m3-surface-elevated: #F3EFFD;
-  --m3-primary: #7C3AED;
-  --m3-primary-container: #EDE9FE;
-  --m3-on-surface: #1E1B2E;
-  --m3-on-surface-muted: #5B5478;
-  --m3-outline: rgba(124, 58, 237, 0.16);
+  --brand-primary: #236349;
+  --brand-primary-deep: #184D38;
+  --brand-sage: #4B8062;
+  --brand-bg: #FAFAF7;
+  --brand-surface: #FFFFFF;
+  --brand-soft-sage: #EDF3E8;
+  --brand-text: #202B27;
+  --brand-text-secondary: #52605A;
+  --brand-text-muted: #63716A;
+  --brand-border: #E2E6DE;
+  --brand-gold: #95692D;
+  --brand-gold-soft: #FAF3E7;
 }
 
 html.dark {
-  --m3-bg: #0F0D1A;
-  --m3-surface: #1A162B;
-  --m3-surface-elevated: #241E3A;
-  --m3-primary: #A78BFA;
-  --m3-primary-container: #3B2D6E;
-  --m3-on-surface: #F5F3FF;
-  --m3-on-surface-muted: #A9A2C6;
-  --m3-outline: rgba(167, 139, 250, 0.18);
+  --brand-primary: #AAD4AD;
+  --brand-primary-light: #BCE1B9;
+  --brand-primary-hover: #C4E6C2;
+  --brand-bg: #151C18;
+  --brand-surface: #1C261F;
+  --brand-surface-secondary: #202B23;
+  --brand-soft-green: #26362A;
+  --brand-text: #EEF3E9;
+  --brand-text-secondary: #BECABE;
+  --brand-text-muted: #A5B4A5;
+  --brand-border: #344237;
+  --brand-gold: #DBBC7B;
 }
 
 @layer base {
@@ -45,8 +53,8 @@ html.dark {
       'Segoe UI',
       Roboto,
       sans-serif;
-    background-color: var(--m3-bg);
-    color: var(--m3-on-surface);
+    background-color: var(--brand-bg);
+    color: var(--brand-text);
     overscroll-behavior-y: none;
   }
 }
@@ -65,10 +73,10 @@ html.dark {
 }
 
 .slim-scroll::-webkit-scrollbar-thumb {
-  background-color: rgba(167, 139, 250, 0.32);
+  background-color: rgba(75, 128, 98, 0.35);
   border-radius: 9999px;
 }
 
 .slim-scroll::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(167, 139, 250, 0.54);
+  background-color: rgba(75, 128, 98, 0.58);
 }

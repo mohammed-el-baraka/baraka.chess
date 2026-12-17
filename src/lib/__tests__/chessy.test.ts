@@ -168,7 +168,7 @@ describe('storage & mistake queue', () => {
     if (imported.ok) {
       expect(imported.data.rating).toBe(next.rating);
       expect(imported.data.totalSolved).toBe(1);
-      expect(imported.data.settings.boardTheme).toBe('amethyst');
+      expect(imported.data.settings.boardTheme).toBe('forest');
       expect(imported.data.solvedIds[SAMPLE_MATE_IN_2.id]?.firstTry).toBe(true);
     }
 

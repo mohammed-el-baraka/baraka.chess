@@ -1,18 +1,21 @@
 # baraka.chess — Chess Tactics & Puzzle Trainer (Web + Android)
 
-A unified **Material Design 3 (`#A78BFA` Amethyst)** Chess Tactics & Puzzle Training platform spanning:
+A unified **Forest Green & Warm Ivory** Material Design 3 Chess Tactics & Puzzle Training platform spanning:
 1. **Web App (GitHub Pages):** https://mohammed-el-baraka.github.io/baraka.chess/
 2. **Android App (Flutter + Kotlin):** `mobile/baraka_chess_app` (`com.barakachess.app`, `minSdk = 24`, `targetSdk = 36`)
+3. **Releases & Changelog:** [GitHub Releases](https://github.com/mohammed-el-baraka/baraka.chess/releases) · [CHANGELOG.md](CHANGELOG.md)
 
-Both platforms share the exact same **Lichess Open Database (CC0)** puzzle schema, compact rating-band JSON shards, Amethyst board palette (`#F3EFFD` / `#A78BFA`), Material 3 color tokens, and JSON progress backup format.
+Both platforms share the exact same **Lichess Open Database (CC0)** puzzle schema, compact rating-band JSON shards, Forest board palette (`#EDF3E8` / `#4B8062`), exact brand color tokens, and JSON progress backup format.
 
 ---
 
-## Visual Identity (Material Design 3 + `#A78BFA`)
+## Visual Identity (Forest Green & Warm Ivory)
 
-- **Dark Mode:** Background `#0F0D1A`, Card/Surface `#1A162B`, Elevated Surface `#241E3A`, Primary `#A78BFA`, Primary Container `#3B2D6E`, On-Surface `#F5F3FF`
-- **Light Mode:** Background `#FAF8FF`, Card/Surface `#FFFFFF`, Primary `#7C3AED`, Primary Container `#EDE9FE`, On-Surface `#1E1B2E`
-- **Default Board Palette — Amethyst:** Light `#F3EFFD`, Dark `#A78BFA`, Last Move `rgba(253, 224, 71, 0.45)`, Legal Move `rgba(76, 29, 149, 0.35)`, Selected `rgba(124, 58, 237, 0.40)`, Check `#EF4444` glow (plus *Walnut, Slate, Emerald, Marble, Obsidian* selectable in Settings).
+**Core Brand Palette (5 Colors):** `#236349` · `#4B8062` · `#EDF3E8` · `#FAFAF7` · `#202B27`
+
+- **Light Mode:** Forest Green `#236349`, Deep Green `#184D38`, Sage Green `#4B8062`, Warm Ivory `#FAFAF7`, Soft Sage `#EDF3E8`, Pure White `#FFFFFF`, Dark Charcoal `#202B27`, Secondary Text `#52605A`, Muted Text `#63716A`, Subtle Border `#E2E6DE`, Muted Gold `#95692D`, Pale Gold `#FAF3E7`
+- **Dark Mode:** Primary Green `#AAD4AD`, Light Green `#BCE1B9`, Hover Green `#C4E6C2`, Main Background `#151C18`, Card Background `#1C261F`, Secondary Background `#202B23`, Primary Text `#EEF3E9`, Secondary Text `#BECABE`, Muted Text `#A5B4A5`, Border `#344237`, Gold Accent `#DBBC7B`, Soft Green Surface `#26362A`
+- **Default Board Palette — Forest:** Light `#EDF3E8`, Dark `#4B8062`, Last Move `rgba(219, 188, 123, 0.52)`, Selected `rgba(35, 99, 73, 0.42)`, Legal Move `rgba(24, 77, 56, 0.42)`, Check `#EF4444` glow (plus *Walnut, Slate, Amethyst, Marble, Obsidian* selectable in Settings).
 
 ---
 
@@ -55,17 +58,19 @@ npm run verify:puzzles
 
 The workflow at [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) automatically builds and deploys `dist/` to GitHub Pages on push to `main`:
 - Live URL: **https://mohammed-el-baraka.github.io/baraka.chess/**
-- Rename your GitHub repo to `baraka.chess` (or keep `VITE_BASE_PATH="/baraka.chess/"`) and set **Settings → Pages → Source: GitHub Actions**.
+- Repository: **https://github.com/mohammed-el-baraka/baraka.chess**
 
 ---
 
 ## Android App (`mobile/baraka_chess_app`)
 
 Built with **Flutter (Dart) + Kotlin** (`com.barakachess.app`, `minSdk = 24`, `targetSdk = 36`, `useMaterial3: true`), featuring:
+- Non-scrollable, Chess.com-style locked viewport board so dragging pieces never fights screen scroll
 - Offline-first bundled verified puzzle shards (`assets/puzzles/`) + optional external shard URL override
 - Full chess rules & interactive board (`dartchess` + `chessground`) supporting tap-to-move, drag-and-drop, smooth animations, arrows, and pawn promotion (`Q/R/B/N`)
 - Rated Adaptive, Themes & Rating Filter, and Mistakes & Weaknesses modes
-- 2-step hints, retry, solution step-through (`|< < > >|`), free Analyze Position mode, haptics/audio toggles, `SharedPreferences` local storage, JSON export/import backup, and About screen crediting Lichess (CC0)
+- 2-step hints, retry, solution step-through (`|< < > >|`), free Analyze Position mode, native Kotlin AudioTrack sound effects + haptics toggles, `SharedPreferences` local storage, JSON export/import backup, and About screen crediting Lichess (CC0)
+- Prebuilt Android APK downloads available on the [GitHub Releases](https://github.com/mohammed-el-baraka/baraka.chess/releases) page
 
 ### Build & Test Commands
 
@@ -74,6 +79,7 @@ cd mobile/baraka_chess_app
 flutter pub get
 flutter analyze
 flutter test
+flutter build apk --release --target-platform android-arm64
 flutter build appbundle --release
 ```
 
@@ -81,7 +87,7 @@ flutter build appbundle --release
 
 1. Generate your upload keystore (keep it outside Git!):
    ```bash
-   keytool -genkey -v -keystore ~/baraka-chess-upload.jks \
+   keytool -genkeypair -v -keystore ~/baraka-chess-upload.jks \
      -keyalg RSA -keysize 2048 -validity 10000 -alias upload
    ```
 2. Copy `mobile/baraka_chess_app/android/key.properties.example` to `mobile/baraka_chess_app/android/key.properties` and fill in your keystore path and passwords (`key.properties` and `*.jks` are gitignored).
@@ -93,9 +99,10 @@ flutter build appbundle --release
 
 ```text
 ├── .github/workflows/deploy.yml        # Automated GitHub Pages deployment
+├── CHANGELOG.md                        # Versioned release notes
 ├── public/
-│   ├── favicon.svg                     # baraka.chess squircle Knight icon
-│   ├── manifest.webmanifest            # Web App Manifest (#0F0D1A / #A78BFA)
+│   ├── favicon.svg                     # baraka.chess Forest Green Knight icon
+│   ├── manifest.webmanifest            # Web App Manifest (#151C18 / #236349)
 │   └── puzzles/                        # manifest.json + 8 rating-band JSON shards
 ├── scripts/                            # Lichess CSV/.zst sharder & dataset verifier
 ├── src/                                # baraka.chess React + TypeScript M3 web app

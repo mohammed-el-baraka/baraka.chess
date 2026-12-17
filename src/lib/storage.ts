@@ -9,14 +9,18 @@ import type {
 } from '../types/puzzle';
 import { calculateRatingUpdate } from './rating';
 
-export const STORAGE_KEY = 'baraka_chess_progress_v2';
-const LEGACY_KEYS = ['baraka_chess_progress_v1', 'chessy_user_progress_v1'];
-const CURRENT_VERSION = 2;
+export const STORAGE_KEY = 'baraka_chess_progress_v3';
+const LEGACY_KEYS = [
+  'baraka_chess_progress_v2',
+  'baraka_chess_progress_v1',
+  'chessy_user_progress_v1',
+];
+const CURRENT_VERSION = 3;
 const MAX_HISTORY_ENTRIES = 120;
 
 export const DEFAULT_SETTINGS: UserSettings = {
   themeMode: 'dark',
-  boardTheme: 'amethyst',
+  boardTheme: 'forest',
   pieceTheme: 'cburnett',
   soundEnabled: true,
   autoAdvance: false,
@@ -51,8 +55,8 @@ export function loadProgress(): UserProgress {
       return validated.ok ? validated.data : createInitialProgress();
     }
 
-    // Migrate progress from previous chessy / baraka v1 storage while upgrading
-    // the legacy default Walnut board to the new baraka.chess Amethyst palette.
+    // Migrate progress from previous versions while upgrading the default
+    // board palette to the new baraka.chess Forest Green (#EDF3E8 / #4B8062) theme.
     for (const legacyKey of LEGACY_KEYS) {
       const legacyRaw = localStorage.getItem(legacyKey);
       if (!legacyRaw) continue;
@@ -62,7 +66,7 @@ export function loadProgress(): UserProgress {
           ...validated.data,
           settings: {
             ...validated.data.settings,
-            boardTheme: 'amethyst',
+            boardTheme: 'forest',
           },
         };
       }
@@ -212,10 +216,10 @@ export function exportProgressJson(progress: UserProgress): string {
 }
 
 const VALID_BOARD_THEMES = new Set<BoardThemeId>([
-  'amethyst',
+  'forest',
   'walnut',
   'slate',
-  'emerald',
+  'amethyst',
   'marble',
   'obsidian',
 ]);

@@ -64,17 +64,17 @@ export function App() {
     : '';
 
   const mobileToneBanner = session.isAnalyzing
-    ? 'border-[#7C3AED]/40 dark:border-[#A78BFA]/45 bg-[#EDE9FE] dark:bg-[#3B2D6E]/75 text-[#5B21B6] dark:text-[#F5F3FF]'
+    ? 'border-[#236349]/40 dark:border-[#AAD4AD]/45 bg-[#EDF3E8] dark:bg-[#26362A]/75 text-[#184D38] dark:text-[#EEF3E9]'
     : session.feedback.tone === 'success'
       ? 'border-emerald-500/40 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300'
       : session.feedback.tone === 'error'
         ? 'border-rose-500/40 bg-rose-500/12 text-rose-700 dark:text-rose-300'
         : session.feedback.tone === 'warning'
-          ? 'border-amber-500/40 bg-amber-500/12 text-amber-700 dark:text-amber-300'
-          : 'border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] text-[#1E1B2E] dark:text-[#F5F3FF]';
+          ? 'border-[#95692D]/40 dark:border-[#DBBC7B]/45 bg-[#FAF3E7] dark:bg-[#26362A] text-[#95692D] dark:text-[#DBBC7B]'
+          : 'border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] text-[#202B27] dark:text-[#EEF3E9]';
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#FAF8FF] dark:bg-[#0F0D1A] text-[#1E1B2E] dark:text-[#F5F3FF]">
+    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#FAFAF7] dark:bg-[#151C18] text-[#202B27] dark:text-[#EEF3E9]">
       <Header
         mode={session.mode}
         progress={session.progress}
@@ -149,7 +149,7 @@ export function App() {
               type="button"
               onClick={() => setFilterOpen(true)}
               aria-label="Edit theme and rating filters"
-              className="p-2.5 rounded-xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] text-[#1E1B2E] dark:text-[#F5F3FF] shrink-0"
+              className="p-2.5 rounded-xl border border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] text-[#202B27] dark:text-[#EEF3E9] shrink-0"
             >
               <SlidersHorizontal className="w-4 h-4" />
             </button>
@@ -159,7 +159,7 @@ export function App() {
             type="button"
             onClick={session.flipBoard}
             aria-label="Flip board"
-            className="p-2.5 rounded-xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] text-[#1E1B2E] dark:text-[#F5F3FF] shrink-0"
+            className="p-2.5 rounded-xl border border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] text-[#202B27] dark:text-[#EEF3E9] shrink-0"
           >
             <FlipVertical2 className="w-4 h-4" />
           </button>
@@ -169,13 +169,13 @@ export function App() {
         <section className="flex-1 min-h-0 w-full flex flex-col items-center justify-center">
           <div className="w-full max-w-[min(100%,calc(100dvh-236px),560px)] lg:max-w-[min(100%,calc(100dvh-104px),680px)] relative">
             {session.manifestError ? (
-              <div className="aspect-square w-full rounded-2xl border border-rose-500/30 bg-white dark:bg-[#1A162B] p-6 flex flex-col items-center justify-center text-center gap-3">
+              <div className="aspect-square w-full rounded-2xl border border-rose-500/30 bg-white dark:bg-[#1C261F] p-6 flex flex-col items-center justify-center text-center gap-3">
                 <AlertCircle className="w-9 h-9 text-rose-500" />
                 <div>
-                  <h2 className="text-base font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
+                  <h2 className="text-base font-bold text-[#202B27] dark:text-[#EEF3E9]">
                     Could not load puzzle dataset
                   </h2>
-                  <p className="text-xs text-[#5B5478] dark:text-[#A9A2C6] mt-1 max-w-sm">
+                  <p className="text-xs text-[#52605A] dark:text-[#BECABE] mt-1 max-w-sm">
                     {session.manifestError}
                   </p>
                 </div>
@@ -183,7 +183,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => void session.bootDataset()}
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#7C3AED] dark:bg-[#A78BFA] hover:opacity-90 text-white dark:text-[#0F0D1A] text-xs font-bold"
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-full bg-[#236349] dark:bg-[#AAD4AD] hover:opacity-90 text-white dark:text-[#151C18] text-xs font-bold"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     Retry
@@ -191,18 +191,18 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setSettingsOpen(true)}
-                    className="px-4 py-2 rounded-full border border-[#7C3AED]/20 dark:border-[#A78BFA]/25 text-xs font-semibold"
+                    className="px-4 py-2 rounded-full border border-[#236349]/20 dark:border-[#AAD4AD]/25 text-xs font-semibold"
                   >
                     Dataset Settings
                   </button>
                 </div>
               </div>
             ) : session.emptyPoolMessage ? (
-              <div className="aspect-square w-full rounded-2xl border border-[#7C3AED]/15 dark:border-[#A78BFA]/18 bg-white dark:bg-[#1A162B] p-6 flex flex-col items-center justify-center text-center gap-3">
-                <p className="text-base font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
+              <div className="aspect-square w-full rounded-2xl border border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] p-6 flex flex-col items-center justify-center text-center gap-3">
+                <p className="text-base font-bold text-[#202B27] dark:text-[#EEF3E9]">
                   {session.mode === 'mistakes' ? 'All caught up!' : 'No matching puzzles'}
                 </p>
-                <p className="text-xs text-[#5B5478] dark:text-[#A9A2C6] max-w-sm leading-relaxed">
+                <p className="text-xs text-[#52605A] dark:text-[#BECABE] max-w-sm leading-relaxed">
                   {session.emptyPoolMessage}
                 </p>
                 <div className="flex items-center gap-2 mt-2">
@@ -210,7 +210,7 @@ export function App() {
                     <button
                       type="button"
                       onClick={() => setFilterOpen(true)}
-                      className="px-4 py-2 rounded-full bg-[#7C3AED] dark:bg-[#A78BFA] hover:opacity-90 text-white dark:text-[#0F0D1A] text-xs font-bold"
+                      className="px-4 py-2 rounded-full bg-[#236349] dark:bg-[#AAD4AD] hover:opacity-90 text-white dark:text-[#151C18] text-xs font-bold"
                     >
                       Adjust Filters
                     </button>
@@ -218,7 +218,7 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => session.switchMode('rated')}
-                    className="px-4 py-2 rounded-full border border-[#7C3AED]/20 dark:border-[#A78BFA]/25 text-xs font-semibold hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
+                    className="px-4 py-2 rounded-full border border-[#236349]/20 dark:border-[#AAD4AD]/25 text-xs font-semibold hover:bg-[#EDF3E8] dark:hover:bg-[#202B23]"
                   >
                     Back to Rated Mode
                   </button>
@@ -246,9 +246,9 @@ export function App() {
                 />
 
                 {session.isLoadingPuzzle && (
-                  <div className="absolute inset-0 z-20 rounded-2xl bg-[#0F0D1A]/35 backdrop-blur-[1px] flex items-center justify-center">
-                    <div className="px-4 py-2 rounded-full bg-[#1A162B]/95 border border-[#A78BFA]/25 text-[#F5F3FF] text-xs font-semibold shadow-lg flex items-center gap-2">
-                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#A78BFA]" />
+                  <div className="absolute inset-0 z-20 rounded-2xl bg-[#151C18]/35 backdrop-blur-[1px] flex items-center justify-center">
+                    <div className="px-4 py-2 rounded-full bg-[#1C261F]/95 border border-[#AAD4AD]/25 text-[#EEF3E9] text-xs font-semibold shadow-lg flex items-center gap-2">
+                      <RefreshCw className="w-3.5 h-3.5 animate-spin text-[#AAD4AD]" />
                       Loading puzzle shard…
                     </div>
                   </div>
@@ -317,18 +317,18 @@ export function App() {
           aria-label="Puzzle moves and details"
         >
           <div
-            className="w-full max-h-[82dvh] rounded-t-3xl bg-[#FAF8FF] dark:bg-[#0F0D1A] border-t border-[#7C3AED]/15 dark:border-[#A78BFA]/20 p-4 overflow-y-auto slim-scroll"
+            className="w-full max-h-[82dvh] rounded-t-3xl bg-[#FAFAF7] dark:bg-[#151C18] border-t border-[#E2E6DE] dark:border-[#344237] p-4 overflow-y-auto slim-scroll"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex items-center justify-between mb-3">
-              <span className="text-sm font-bold text-[#1E1B2E] dark:text-[#F5F3FF]">
+              <span className="text-sm font-bold text-[#202B27] dark:text-[#EEF3E9]">
                 Moves & Puzzle Details
               </span>
               <button
                 type="button"
                 onClick={() => setMobileDetailsOpen(false)}
                 aria-label="Close details drawer"
-                className="p-1.5 rounded-full text-[#5B5478] dark:text-[#A9A2C6] hover:bg-[#EDE9FE] dark:hover:bg-[#241E3A]"
+                className="p-1.5 rounded-full text-[#52605A] dark:text-[#BECABE] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23]"
               >
                 <X className="w-4 h-4" />
               </button>

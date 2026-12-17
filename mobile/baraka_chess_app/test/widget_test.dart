@@ -120,9 +120,9 @@ void main() {
       expect(win.newRd, lessThan(180));
 
       const init = UserProgress();
-      expect(init.settings.boardTheme, BoardThemeId.amethyst);
-      expect(paletteForId(BoardThemeId.amethyst).light, const Color(0xFFF3EFFD));
-      expect(paletteForId(BoardThemeId.amethyst).dark, const Color(0xFFA78BFA));
+      expect(init.settings.boardTheme, BoardThemeId.forest);
+      expect(paletteForId(BoardThemeId.forest).light, const Color(0xFFEDF3E8));
+      expect(paletteForId(BoardThemeId.forest).dark, const Color(0xFF4B8062));
 
       final missed = recordPuzzleOutcome(
         prev: init,
@@ -143,7 +143,7 @@ void main() {
       expect(imported.ok, isTrue);
       expect(imported.progress!.rating, missed.next.rating);
       expect(imported.progress!.mistakeQueue.length, 1);
-      expect(imported.progress!.settings.boardTheme, BoardThemeId.amethyst);
+      expect(imported.progress!.settings.boardTheme, BoardThemeId.forest);
     });
   });
 

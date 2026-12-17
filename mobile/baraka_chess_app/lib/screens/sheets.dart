@@ -523,7 +523,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                       children: [
                         _KpiTile(label: 'Rating', value: '${p.rating}', color: cs.primary),
                         _KpiTile(label: 'Accuracy', value: '$acc%', color: BarakaColors.success),
-                        _KpiTile(label: 'Best Streak', value: '${p.bestStreak}', color: BarakaColors.warning),
+                        _KpiTile(label: 'Best Streak', value: '${p.bestStreak}', color: BarakaColors.goldFor(context)),
                         _KpiTile(label: 'Solved', value: '${p.totalSolved}', color: cs.primary),
                       ],
                     ),
@@ -627,7 +627,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                                   color: e.value.accuracy >= 75
                                       ? BarakaColors.success
                                       : e.value.accuracy >= 50
-                                          ? BarakaColors.warning
+                                          ? BarakaColors.goldFor(context)
                                           : BarakaColors.error,
                                   backgroundColor: cs.surfaceContainerHigh,
                                   borderRadius: BorderRadius.circular(4),
@@ -976,7 +976,7 @@ void showAboutBarakaSheet(BuildContext context) {
           ),
           const SizedBox(height: 16),
           Text(
-            'Designed with Material Design 3 (#A78BFA Amethyst) for fast, distraction-free tactical training on mobile and web. Zero accounts, zero ads, and zero tracking.',
+            'Designed in Forest Green & Warm Ivory for fast, distraction-free tactical training on mobile and web. Zero accounts, zero ads, and zero tracking.',
             style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.45),
           ),
           const SizedBox(height: 14),
