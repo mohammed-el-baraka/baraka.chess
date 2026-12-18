@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'models/puzzle.dart';
-import 'screens/trainer_screen.dart';
+import 'screens/lobby_screen.dart';
 import 'state/puzzle_controller.dart';
 import 'theme/app_theme.dart';
 
@@ -54,7 +54,7 @@ class _BarakaChessAppState extends State<BarakaChessApp> {
           theme: buildBarakaLightTheme(),
           darkTheme: buildBarakaDarkTheme(),
           themeMode: mode,
-          home: TrainerScreen(controller: _controller),
+          home: LobbyScreen(controller: _controller),
         );
       },
     );

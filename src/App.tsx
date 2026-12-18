@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { AlertCircle, FlipVertical2, RefreshCw, SlidersHorizontal, X } from 'lucide-react';
 import { usePuzzleSession } from './hooks/usePuzzleSession';
 import { ChessBoard } from './components/ChessBoard';
-import { Header } from './components/Header';
+import { Header, type AppView } from './components/Header';
+import { Lobby } from './components/Lobby';
 import { ControlPanel } from './components/ControlPanel';
 import { MobileActionBar } from './components/MobileActionBar';
 import { FilterDrawer } from './components/FilterDrawer';
@@ -13,17 +14,28 @@ import { getObjectiveText } from './data/themes';
 
 export function App() {
   const session = usePuzzleSession();
+  const [view, setView] = useState<AppView>('lobby');
   const [filterOpen, setFilterOpen] = useState(false);
   const [mistakesOpen, setMistakesOpen] = useState(false);
   const [statsOpen, setStatsOpen] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [mobileDetailsOpen, setMobileDetailsOpen] = useState(false);
 
-  // Desktop keyboard shortcuts (ignored when typing in inputs or modals open)
+  const enterTrainerMode = (next: 'rated' | 'custom' | 'mistakes', openFilterModal = false) => {
+    setView('trainer');
+    if (session.mode !== next) {
+      session.switchMode(next);
+    }
+    if (openFilterModal) {
+      setFilterOpen(true);
+    }
+  };
+
+  // Desktop keyboard shortcuts (active only in Trainer view when no modals open)
   useEffect(() => {
     const anyModalOpen = filterOpen || mistakesOpen || statsOpen || settingsOpen;
     const handleKeyDown = (e: KeyboardEvent) => {
-      if (anyModalOpen || session.pendingPromotion) return;
+      if (view !== 'trainer' || anyModalOpen || session.pendingPromotion) return;
       const target = e.target as HTMLElement | null;
       if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.isContentEditable)) {
         return;
@@ -56,7 +68,7 @@ export function App() {
 
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [filterOpen, mistakesOpen, session, settingsOpen, statsOpen]);
+  }, [filterOpen, mistakesOpen, session, settingsOpen, statsOpen, view]);
 
   const isCompleted = session.status === 'solved' || session.status === 'revealed';
   const mobileObjective = session.puzzle
@@ -74,15 +86,18 @@ export function App() {
           : 'border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] text-[#202B27] dark:text-[#EEF3E9]';
 
   return (
-    <div className="min-h-dvh lg:h-dvh lg:overflow-hidden flex flex-col bg-[#FAFAF7] dark:bg-[#151C18] text-[#202B27] dark:text-[#EEF3E9]">
+    <div
+      className={`min-h-dvh flex flex-col bg-[#FAFAF7] dark:bg-[#151C18] text-[#202B27] dark:text-[#EEF3E9] ${
+        view === 'trainer' ? 'lg:h-dvh lg:overflow-hidden' : ''
+      }`}
+    >
       <Header
+        view={view}
         mode={session.mode}
         progress={session.progress}
+        onGoLobby={() => setView('lobby')}
         onSelectMode={(next) => {
-          if (next === 'custom' && session.mode !== 'custom') {
-            setFilterOpen(true);
-          }
-          session.switchMode(next);
+          enterTrainerMode(next, next === 'custom');
         }}
         onOpenFilter={() => setFilterOpen(true)}
         onOpenMistakes={() => setMistakesOpen(true)}
@@ -98,8 +113,31 @@ export function App() {
         }
       />
 
-      {/* Main Content Workspace */}
-      <main className="flex-1 min-h-0 flex flex-col lg:flex-row items-center lg:items-stretch justify-center max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2 sm:py-4 lg:py-5 gap-3 lg:gap-7">
+      {view === 'lobby' ? (
+        <Lobby
+          progress={session.progress}
+          manifest={session.manifest}
+          hasActivePuzzle={Boolean(session.puzzle)}
+          onPlayRated={() => enterTrainerMode('rated')}
+          onOpenThemes={() => enterTrainerMode('custom', true)}
+          onPlayMistakes={() => {
+            if (session.progress.mistakeQueue.length > 0) {
+              enterTrainerMode('mistakes');
+            } else {
+              setMistakesOpen(true);
+            }
+          }}
+          onPracticeTheme={(themeId) => {
+            setView('trainer');
+            session.practiceTheme(themeId);
+          }}
+          onOpenStats={() => setStatsOpen(true)}
+          onOpenSettings={() => setSettingsOpen(true)}
+        />
+      ) : (
+        <>
+          {/* Main Content Workspace */}
+          <main className="flex-1 min-h-0 flex flex-col lg:flex-row items-center lg:items-stretch justify-center max-w-7xl w-full mx-auto px-2.5 sm:px-5 py-2 sm:py-4 lg:py-5 gap-3 lg:gap-7">
         {/* Mobile Compact Turn & Live Feedback Strip (above board) */}
         <div className="lg:hidden w-full max-w-[min(100%,540px)] flex items-center gap-2">
           <div
@@ -294,18 +332,20 @@ export function App() {
         </div>
       </main>
 
-      {/* Mobile Thumb-Friendly Action Bar */}
-      <MobileActionBar
-        hasPuzzle={Boolean(session.puzzle)}
-        status={session.status}
-        isAnalyzing={session.isAnalyzing}
-        onHint={session.requestHint}
-        onRetry={session.retryPuzzle}
-        onReveal={session.revealSolution}
-        onToggleAnalyze={session.toggleAnalyze}
-        onOpenDetails={() => setMobileDetailsOpen(true)}
-        onNext={() => void session.loadNextPuzzle()}
-      />
+          {/* Mobile Thumb-Friendly Action Bar */}
+          <MobileActionBar
+            hasPuzzle={Boolean(session.puzzle)}
+            status={session.status}
+            isAnalyzing={session.isAnalyzing}
+            onHint={session.requestHint}
+            onRetry={session.retryPuzzle}
+            onReveal={session.revealSolution}
+            onToggleAnalyze={session.toggleAnalyze}
+            onOpenDetails={() => setMobileDetailsOpen(true)}
+            onNext={() => void session.loadNextPuzzle()}
+          />
+        </>
+      )}
 
       {/* Mobile Slide-Up Move List & Puzzle Info Drawer */}
       {mobileDetailsOpen && (
@@ -395,16 +435,25 @@ export function App() {
         manifest={session.manifest}
         filter={session.filter}
         onClose={() => setFilterOpen(false)}
-        onApply={session.applyFilter}
+        onApply={(nextFilter) => {
+          setView('trainer');
+          session.applyFilter(nextFilter);
+        }}
       />
 
       <MistakesPanel
         open={mistakesOpen}
         progress={session.progress}
         onClose={() => setMistakesOpen(false)}
-        onPracticeMistake={session.practiceSpecificMistake}
-        onPracticeTheme={session.practiceTheme}
-        onStartMistakeSession={() => session.switchMode('mistakes')}
+        onPracticeMistake={(puzzleId, ratingHint) => {
+          setView('trainer');
+          session.practiceSpecificMistake(puzzleId, ratingHint);
+        }}
+        onPracticeTheme={(themeId) => {
+          setView('trainer');
+          session.practiceTheme(themeId);
+        }}
+        onStartMistakeSession={() => enterTrainerMode('mistakes')}
         onClearQueue={session.clearMistakeQueue}
       />
 
@@ -414,7 +463,10 @@ export function App() {
         onClose={() => setStatsOpen(false)}
         onImportProgress={session.replaceProgress}
         onResetProgress={session.resetProgress}
-        onPracticeTheme={session.practiceTheme}
+        onPracticeTheme={(themeId) => {
+          setView('trainer');
+          session.practiceTheme(themeId);
+        }}
       />
 
       <SettingsModal

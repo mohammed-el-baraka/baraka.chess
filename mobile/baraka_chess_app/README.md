@@ -1,21 +1,7 @@
-# baraka.chess (Android — Flutter + Kotlin)
+# baraka.chess — Android App
 
-Offline-first Material Design 3 (**Forest Green `#236349` & Warm Ivory `#FAFAF7`**) Chess Tactics & Puzzle Trainer for Android (`com.barakachess.app`, `minSdk = 24`, `targetSdk = 36`).
+The native **Flutter + Kotlin** Android companion to [baraka.chess](https://mohammed-el-baraka.github.io/baraka.chess/) (`com.barakachess.app`, Material Design 3, `minSdk = 24`, `targetSdk = 36`).
 
-- **Web companion:** https://mohammed-el-baraka.github.io/baraka.chess/
-- **Releases & APK:** https://github.com/mohammed-el-baraka/baraka.chess/releases
-- **Puzzle format:** Open Lichess Puzzle Database (CC0 Public Domain)
-
-## Commands
-
-```bash
-flutter pub get
-flutter analyze
-flutter test
-flutter build apk --release --target-platform android-arm64
-flutter build appbundle --release
-```
-
-## Release Signing
-
-Copy `android/key.properties.example` to `android/key.properties` (gitignored) and populate your upload keystore path and credentials before running `flutter build appbundle --release` for Google Play Console upload.
+- **Download Latest Release APK:** https://github.com/mohammed-el-baraka/baraka.chess/releases/latest
+- **Play on the Web:** https://mohammed-el-baraka.github.io/baraka.chess/
+- **Architecture & Story:** See the root [README.md](../../README.md)

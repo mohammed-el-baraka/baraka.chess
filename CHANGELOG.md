@@ -4,6 +4,17 @@ All notable changes to **baraka.chess** (Web & Android) are documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.1.0] - 2026-12-18
+
+### Added
+- **Tactics Lobby (Web & Android):**
+  - Brand-new home lobby with live Elo rank progression (*Apprentice* → *Grandmaster Eye*), daily solving goal tracker, streak & accuracy metrics, weakest-motif spotlight, 3 interactive training mode cards, and one-tap **Quick-Launch Drills** (`Mate in 1`, `Mate in 2`, `Fork`, `Pin`, `Sacrifice`, `Back Rank Mate`, `Skewer`, `Endgame`).
+  - Seamless navigation between the scrollable Lobby and the locked, non-scrollable Chess.com-style puzzle board.
+- **Official Crystal-King Brand Icon (Transparent Corners + Adaptive Launcher):**
+  - Replaced legacy SVG knight icons across Web (`favicon.png`, `favicon-32.png`, `apple-touch-icon.png`, `icon-192.png`, `icon-512.png`, `icon-512-maskable.png`), Flutter UI (`assets/images/app_icon.png`), Android adaptive launcher icons (`ic_launcher_foreground.png` + seamless Forest Green gradient `ic_launcher_background.xml`), fallback mipmaps, and cold-start splash screen.
+- **Showcase README:**
+  - Redesigned `README.md` as a product showcase and architectural build story featuring the official icon, Mermaid dual-platform diagram, live visual color swatches, and direct Play/APK links.
+
 ## [1.0.0] - 2026-12-17
 
 ### Added
@@ -27,4 +38,5 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - 120 verified starter puzzles across 8 rating-band shards (`public/puzzles/` & bundled Android `assets/puzzles/`).
   - Streaming Lichess `.csv` / `.csv.zst` sharder (`scripts/build-puzzles.mjs`) and chess rules verifier (`scripts/verify-dataset.mjs`).
 
+[1.1.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.1.0
 [1.0.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.0.0

@@ -173,11 +173,29 @@ void main() {
     });
   });
 
-  testWidgets('BarakaChessApp renders Material 3 UI and loads bundled puzzle',
+  testWidgets('BarakaChessApp renders Lobby and enters locked Trainer board',
       (WidgetTester tester) async {
     SharedPreferences.setMockInitialValues({});
     await tester.pumpWidget(const BarakaChessApp());
     await tester.pump(const Duration(milliseconds: 500));
+
+    // Lobby renders hero CTA and training modes
+    expect(find.text('Play Rated Puzzles'), findsOneWidget);
+    expect(find.text('TRAINING MODES'), findsOneWidget);
+
+    // Scroll down Lobby to verify Quick-Launch Drills
+    await tester.scrollUntilVisible(
+      find.text('QUICK-LAUNCH DRILLS'),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('QUICK-LAUNCH DRILLS'), findsOneWidget);
+    expect(find.text('Mate in 1'), findsOneWidget);
+
+    // Tap a Quick-Launch Drill to enter the locked Trainer screen
+    await tester.tap(find.text('Mate in 1'));
+    await tester.pump(const Duration(milliseconds: 600));
+    await tester.pump(const Duration(milliseconds: 600));
 
     expect(find.textContaining('Rated'), findsWidgets);
     expect(find.textContaining('Themes'), findsWidgets);

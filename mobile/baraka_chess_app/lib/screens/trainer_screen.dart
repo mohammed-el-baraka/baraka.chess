@@ -15,13 +15,41 @@ import 'sheets.dart';
 /// Chess.com-style locked viewport layout:
 /// ZERO vertical scrolling around the chessboard so dragging pieces vertically
 /// never competes with page scroll gestures.
-class TrainerScreen extends StatelessWidget {
-  const TrainerScreen({super.key, required this.controller});
+class TrainerScreen extends StatefulWidget {
+  const TrainerScreen({
+    super.key,
+    required this.controller,
+    this.openFilterOnStart = false,
+    this.openMistakesOnStart = false,
+  });
 
   final PuzzleController controller;
+  final bool openFilterOnStart;
+  final bool openMistakesOnStart;
+
+  @override
+  State<TrainerScreen> createState() => _TrainerScreenState();
+}
+
+class _TrainerScreenState extends State<TrainerScreen> {
+  @override
+  void initState() {
+    super.initState();
+    if (widget.openFilterOnStart || widget.openMistakesOnStart) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        if (widget.openFilterOnStart) {
+          showFilterSheet(context, widget.controller);
+        } else if (widget.openMistakesOnStart) {
+          showMistakesSheet(context, widget.controller);
+        }
+      });
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    final controller = widget.controller;
     return ListenableBuilder(
       listenable: controller,
       builder: (context, _) {
@@ -31,29 +59,43 @@ class TrainerScreen extends StatelessWidget {
         final settings = progress.settings;
         final palette = paletteForId(settings.boardTheme);
         final mistakeCount = progress.mistakeQueue.length;
+        final canPop = Navigator.of(context).canPop();
 
         return Scaffold(
           resizeToAvoidBottomInset: false,
           appBar: AppBar(
             toolbarHeight: 52,
-            titleSpacing: 12,
-            title: Row(
-              children: [
-                const BarakaBrandLogo(size: 30),
-                const SizedBox(width: 9),
-                RichText(
-                  text: TextSpan(
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                        ),
-                    children: [
-                      TextSpan(text: 'baraka', style: TextStyle(color: cs.onSurface)),
-                      TextSpan(text: '.chess', style: TextStyle(color: cs.primary)),
-                    ],
+            automaticallyImplyLeading: false,
+            leading: canPop
+                ? IconButton(
+                    tooltip: 'Back to Lobby',
+                    icon: const Icon(Icons.arrow_back_rounded, size: 22),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                  )
+                : null,
+            titleSpacing: canPop ? 0 : 12,
+            title: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: canPop ? () => Navigator.of(context).maybePop() : null,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const BarakaBrandLogo(size: 30),
+                  const SizedBox(width: 9),
+                  RichText(
+                    text: TextSpan(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                          ),
+                      children: [
+                        TextSpan(text: 'baraka', style: TextStyle(color: cs.onSurface)),
+                        TextSpan(text: '.chess', style: TextStyle(color: cs.primary)),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
             actions: [
               // Compact Rating + Streak Pill

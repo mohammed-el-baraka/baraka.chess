@@ -1,7 +1,7 @@
 name: baraka_chess_app
 description: "baraka.chess — Offline-first Chess Tactics & Puzzle Trainer built with Material Design 3."
 publish_to: 'none'
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.14.0
@@ -25,3 +25,4 @@ flutter:
   uses-material-design: true
   assets:
     - assets/puzzles/
+    - assets/images/app_icon.png
