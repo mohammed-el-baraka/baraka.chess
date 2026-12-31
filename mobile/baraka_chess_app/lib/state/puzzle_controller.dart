@@ -211,6 +211,7 @@ class PuzzleController extends ChangeNotifier {
   void _syncShellAndAudioSettings() {
     _audio.soundEnabled = _progress.settings.soundEnabled;
     _audio.hapticsEnabled = _progress.settings.hapticsEnabled;
+    unawaited(_ads.setAppSoundMuted(!_progress.settings.soundEnabled));
     final desiredMode =
         _progress.settings.themeMode == AppThemePreference.dark
             ? ThemeMode.dark
@@ -685,9 +686,15 @@ class PuzzleController extends ChangeNotifier {
         _syncBoard(animate: true);
         notifyListeners();
 
-        if (_progress.settings.autoAdvance) {
+        // Policy-compliant auto-advance: never auto-trigger an interstitial on a timer!
+        // When an interstitial is due after 3 distinct missed puzzles, pause on the
+        // solved board so the ad appears ONLY when the player explicitly taps Next.
+        if (_progress.settings.autoAdvance &&
+            !_ads.isInterstitialDue(
+              isAdFreeActive: _progress.settings.isAdFreeActive,
+            )) {
           _schedule(const Duration(milliseconds: 1450), () {
-            unawaited(loadNextPuzzle());
+            unawaited(loadNextPuzzle(skipInterstitialCheck: true));
           });
         }
       } else {

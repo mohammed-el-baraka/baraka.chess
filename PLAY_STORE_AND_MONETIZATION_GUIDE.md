@@ -6,38 +6,13 @@ Follow the exact steps below in order to publish on Google Play and switch from 
 
 ---
 
-## Step 1 — Set Up Google AdMob & Replace the 3 Test IDs (5 Minutes)
+## Step 1 — Google AdMob SDK & Policy Integration (Completed in Code!)
 
-Right now, the project uses **Google's official safe test AdMob IDs** so testing on your own phone never triggers an AdMob "invalid self-click" suspension. Before uploading your production `.aab` to Google Play:
+Your live AdMob App ID (`ca-app-pub-6551414861703332~7245719449`), Interstitial Unit (`3_Mistakes_Interstitial`: `ca-app-pub-6551414861703332/3368328817`), Rewarded Video Unit (`24h_AdFree_Shield`: `ca-app-pub-6551414861703332/1490684097`), and [`public/app-ads.txt`](public/app-ads.txt) are now integrated directly into the app:
 
-1. Go to **https://admob.google.com/** and sign in.
-2. Click **Apps → Add App**:
-   - Platform: **Android**
-   - Is the app listed on a supported app store? Select **No** (you will link it to Play Store once published).
-   - App name: **`Barkok Chess: Puzzles & Coach`**
-   - Copy your **AdMob App ID** (looks like `ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY` — note the `~` tilde!).
-3. Inside that app in AdMob, click **Ad units → Add ad unit** and create **two** units:
-   - **Unit 1 — Interstitial** (named `3_Mistakes_Interstitial`) → copy its Ad Unit ID (`ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ` — note the `/` slash!).
-   - **Unit 2 — Rewarded** (named `24h_AdFree_Shield_Rewarded`, reward amount `1`, item `24h_shield`) → copy its Ad Unit ID (`ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW`).
-4. Paste your **AdMob App ID** into [`mobile/baraka_chess_app/android/app/src/main/AndroidManifest.xml`](mobile/baraka_chess_app/android/app/src/main/AndroidManifest.xml):
-   ```xml
-   <meta-data
-       android:name="com.google.android.gms.ads.APPLICATION_ID"
-       android:value="ca-app-pub-XXXXXXXXXXXXXXXX~YYYYYYYYYY" />
-   ```
-5. Pass your **two Ad Unit IDs** at build time via `--dart-define` (or paste them directly as `defaultValue` in [`mobile/baraka_chess_app/lib/services/ad_service.dart`](mobile/baraka_chess_app/lib/services/ad_service.dart)):
-   ```bash
-   cd mobile/baraka_chess_app
-   flutter build appbundle --release --tree-shake-icons \
-     --dart-define=ADMOB_INTERSTITIAL_ID=ca-app-pub-XXXXXXXXXXXXXXXX/ZZZZZZZZZZ \
-     --dart-define=ADMOB_REWARDED_ID=ca-app-pub-XXXXXXXXXXXXXXXX/WWWWWWWWWW
-   ```
-6. **Verify `app-ads.txt` (Crucial for 100% Ad Revenue!):**
-   - In AdMob → **Apps → View all apps → app-ads.txt**, copy your 1-line snippet:
-     ```text
-     google.com, pub-XXXXXXXXXXXXXXXX, DIRECT, f08c47fec0942fa0
-     ```
-   - Save that exact line as `app-ads.txt` in your root GitHub Pages repository (`mohammed-el-baraka.github.io/app-ads.txt`) and set **`https://mohammed-el-baraka.github.io`** as your **Developer Website** in Google Play Console → **Store settings**. AdMob automatically crawls `https://<developer-domain>/app-ads.txt` within 24 hours.
+- **Automatic Debug vs Release Separation:** Debug builds (`flutter run`) automatically serve Google's official test Ad Unit IDs so local testing never triggers invalid self-traffic, while Release builds (`flutter build appbundle --release`) automatically serve your live production Ad Unit IDs.
+- **Strict AdMob Policy Compliance:** Interstitials appear **only** on explicit user-initiated puzzle transitions (`Next` / `Skip`) after mistakes on **3 distinct puzzles**, with a 60-second cooldown, audio-mute synchronization, and zero background-timer pop-ups.
+- **`app-ads.txt` Verification:** Copy [`public/app-ads.txt`](public/app-ads.txt) (`google.com, pub-6551414861703332, DIRECT, f08c47fec0942fa0`) to the root of `mohammed-el-baraka.github.io/app-ads.txt` and set `https://mohammed-el-baraka.github.io` as your Developer Website in Google Play Console → **Store settings**.
 
 ---
 

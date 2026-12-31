@@ -7,9 +7,12 @@ dist-ssr
 lichess_db_puzzle.csv
 tmp/
 
-# Local personal notes (never push to GitHub)
+# Local personal notes & private Play Store signing keys (never push to GitHub)
 steps to do
 steps to do.*
+PRIVATE_*.md
+*PRIVATE*KEYS*.md
+PRIVATE_PLAY_STORE_KEYS_AND_STEP3.md
 
 # Flutter & Android mobile app ignores & release signing secrets
 **/key.properties

@@ -11,12 +11,10 @@
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher_round">
 
-        <!-- Google AdMob App ID (Pre-configured with Google official test App ID;
-             replace with your live AdMob App ID before Play Store production rollout —
-             see PLAY_STORE_AND_MONETIZATION_GUIDE.md) -->
+        <!-- Google AdMob App ID (Barkok Chess: Puzzles & Coach) -->
         <meta-data
             android:name="com.google.android.gms.ads.APPLICATION_ID"
-            android:value="ca-app-pub-3940256099942544~3347511713" />
+            android:value="ca-app-pub-6551414861703332~7245719449" />
 
         <activity
             android:name=".MainActivity"

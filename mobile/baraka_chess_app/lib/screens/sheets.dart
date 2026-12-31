@@ -703,6 +703,7 @@ class _SettingsSheetBody extends StatefulWidget {
 
 class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
   late final TextEditingController _urlCtrl;
+  bool _loadingRewardedAd = false;
 
   @override
   void initState() {
@@ -1145,23 +1146,52 @@ class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
                             ),
                           ),
                           if (!s.isAdFreeActive)
-                            FilledButton.tonal(
-                              onPressed: () async {
-                                final ok = await widget.controller
-                                    .unlock24hAdFreeViaRewardedVideo();
-                                if (!context.mounted) return;
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      ok
-                                          ? '24-hour Ad-Free Shield unlocked!'
-                                          : 'Ad not ready right now (enjoy interruption-free offline play!).',
+                            FilledButton.tonalIcon(
+                              onPressed: _loadingRewardedAd
+                                  ? null
+                                  : () async {
+                                      setState(() => _loadingRewardedAd = true);
+                                      final ok = await widget.controller
+                                          .unlock24hAdFreeViaRewardedVideo();
+                                      if (!mounted) return;
+                                      setState(
+                                          () => _loadingRewardedAd = false);
+                                      if (!context.mounted) return;
+                                      ScaffoldMessenger.of(context)
+                                          .showSnackBar(
+                                        SnackBar(
+                                          content: Text(
+                                            ok
+                                                ? (str.isAr
+                                                    ? 'تم تفعيل درع 24 ساعة بدون إعلانات!'
+                                                    : (str.isFr
+                                                        ? 'Bouclier 24h sans publicité débloqué !'
+                                                        : '24-hour Ad-Free Shield unlocked!'))
+                                                : (str.isAr
+                                                    ? 'الإعلان غير متاح حالياً — استمتع بالتدريب بدون إنترنت!'
+                                                    : (str.isFr
+                                                        ? 'Vidéo non disponible pour le moment — bon entraînement !'
+                                                        : 'Video ad unavailable right now — enjoy uninterrupted training!')),
+                                          ),
+                                        ),
+                                      );
+                                    },
+                              icon: _loadingRewardedAd
+                                  ? const SizedBox(
+                                      width: 14,
+                                      height: 14,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    )
+                                  : const Icon(
+                                      Icons.play_circle_outline_rounded,
+                                      size: 16,
                                     ),
-                                  ),
-                                );
-                              },
-                              child: Text(
-                                str.isAr ? 'تفعيل' : '24h Free',
+                              label: Text(
+                                str.isAr
+                                    ? 'شاهد إعلاناً'
+                                    : (str.isFr ? 'Voir pub' : 'Watch Ad'),
                                 style: const TextStyle(
                                     fontSize: 11.5,
                                     fontWeight: FontWeight.w800),
