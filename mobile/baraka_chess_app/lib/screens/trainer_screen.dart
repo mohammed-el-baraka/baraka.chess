@@ -54,7 +54,6 @@ class _TrainerScreenState extends State<TrainerScreen> {
       listenable: controller,
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
-        final isDark = Theme.of(context).brightness == Brightness.dark;
         final progress = controller.progress;
         final settings = progress.settings;
         final palette = paletteForId(settings.boardTheme);
@@ -284,39 +283,37 @@ class _TrainerScreenState extends State<TrainerScreen> {
                           child: Stack(
                             alignment: Alignment.center,
                             children: [
-                              Container(
-                                width: boardSize,
-                                height: boardSize,
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(14),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: Colors.black.withValues(
-                                        alpha: isDark ? 0.45 : 0.14,
-                                      ),
-                                      blurRadius: 18,
-                                      offset: const Offset(0, 6),
+                              // RepaintBoundary + lightweight border instead of expensive 18px
+                              // blurred BoxShadow keeps 60fps piece dragging effortless on low-end GPUs
+                              RepaintBoundary(
+                                child: Container(
+                                  width: boardSize,
+                                  height: boardSize,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(14),
+                                    border: Border.all(
+                                      color: cs.outlineVariant.withValues(alpha: 0.7),
                                     ),
-                                  ],
-                                ),
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(14),
-                                  child: Chessboard(
-                                    size: boardSize,
-                                    controller: controller.boardController,
-                                    orientation: controller.orientation,
-                                    shapes: controller.shapes,
-                                    onMove: (move, {viaDragAndDrop}) {
-                                      controller.handleUserMove(move);
-                                    },
-                                    settings: ChessboardSettings(
-                                      colorScheme: palette.scheme,
-                                      pieceAssets: pieceAssetsForId(settings.pieceTheme),
-                                      enableCoordinates: settings.showCoordinates,
-                                      showLastMove: true,
-                                      showValidMoves: true,
-                                      animationDuration: const Duration(milliseconds: 200),
-                                      borderRadius: BorderRadius.circular(14),
+                                  ),
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(13),
+                                    child: Chessboard(
+                                      size: boardSize,
+                                      controller: controller.boardController,
+                                      orientation: controller.orientation,
+                                      shapes: controller.shapes,
+                                      onMove: (move, {viaDragAndDrop}) {
+                                        controller.handleUserMove(move);
+                                      },
+                                      settings: ChessboardSettings(
+                                        colorScheme: palette.scheme,
+                                        pieceAssets: pieceAssetsForId(settings.pieceTheme),
+                                        enableCoordinates: settings.showCoordinates,
+                                        showLastMove: true,
+                                        showValidMoves: true,
+                                        animationDuration: const Duration(milliseconds: 180),
+                                        borderRadius: BorderRadius.circular(13),
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -668,6 +665,22 @@ class _CompactMoveRibbon extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final puzzle = controller.puzzle;
+    final fenParts = puzzle != null ? puzzle.fen.split(' ') : const <String>[];
+    final initWhite = fenParts.length < 2 || fenParts[1] != 'b';
+    final initFullMove = fenParts.length >= 6 ? (int.tryParse(fenParts[5]) ?? 1) : 1;
+
+    String formatNodeMove(PlyNode node) {
+      final plyIdx = node.ply - 1;
+      final startHalf = (math.max(1, initFullMove) - 1) * 2 + (initWhite ? 0 : 1);
+      final curHalf = startHalf + plyIdx;
+      final moveNum = (curHalf ~/ 2) + 1;
+      final isWhiteMove = curHalf % 2 == 0;
+      if (isWhiteMove) return '$moveNum.${node.san ?? ''}';
+      if (node.ply == 1) return '$moveNum…${node.san ?? ''}';
+      return node.san ?? '';
+    }
+
     final visible = controller.timeline.length > 1
         ? controller.timeline.sublist(
             1,
@@ -698,24 +711,32 @@ class _CompactMoveRibbon extends StatelessWidget {
                         scrollDirection: Axis.horizontal,
                         itemCount: controller.analysisMoves.length,
                         separatorBuilder: (_, _) => const SizedBox(width: 5),
-                        itemBuilder: (_, i) => Center(
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: cs.primaryContainer,
-                              borderRadius: BorderRadius.circular(7),
-                            ),
-                            child: Text(
-                              '${i + 1}.${controller.analysisMoves[i].san}',
-                              style: TextStyle(
-                                fontFamily: 'monospace',
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: cs.onPrimaryContainer,
+                        itemBuilder: (_, i) {
+                          final m = controller.analysisMoves[i];
+                          final showBlackDots = m.side == Side.black &&
+                              (i == 0 || controller.analysisMoves[i - 1].side != Side.white);
+                          final label = m.side == Side.white
+                              ? '${m.moveNumber}.${m.san}'
+                              : (showBlackDots ? '${m.moveNumber}…${m.san}' : m.san);
+                          return Center(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: cs.primaryContainer,
+                                borderRadius: BorderRadius.circular(7),
+                              ),
+                              child: Text(
+                                label,
+                                style: TextStyle(
+                                  fontFamily: 'monospace',
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onPrimaryContainer,
+                                ),
                               ),
                             ),
-                          ),
-                        ),
+                          );
+                        },
                       ))
                 : (visible.isEmpty
                     ? Text(
@@ -744,7 +765,7 @@ class _CompactMoveRibbon extends StatelessWidget {
                                   borderRadius: BorderRadius.circular(7),
                                 ),
                                 child: Text(
-                                  node.ply == 1 ? '…${node.san}' : (node.san ?? ''),
+                                  formatNodeMove(node),
                                   style: TextStyle(
                                     fontFamily: 'monospace',
                                     fontSize: 11.5,
@@ -777,6 +798,29 @@ class _CompactMoveRibbon extends StatelessWidget {
               onPressed: controller.analysisMoves.isEmpty ? null : controller.resetAnalysis,
             ),
           ] else ...[
+            if (controller.isViewingHistory)
+              Padding(
+                padding: const EdgeInsets.only(right: 2),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(10),
+                  onTap: () => controller.goToPly(controller.currentPly),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: cs.primary,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      'Resume',
+                      style: TextStyle(
+                        fontSize: 10.5,
+                        fontWeight: FontWeight.w800,
+                        color: cs.onPrimary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             IconButton(
               visualDensity: VisualDensity.compact,
               padding: EdgeInsets.zero,

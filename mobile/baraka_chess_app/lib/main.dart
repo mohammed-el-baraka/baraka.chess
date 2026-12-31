@@ -1,5 +1,4 @@
 import 'package:material_ui/material_ui.dart';
-import 'models/puzzle.dart';
 import 'screens/lobby_screen.dart';
 import 'state/puzzle_controller.dart';
 import 'theme/app_theme.dart';
@@ -19,6 +18,11 @@ class BarakaChessApp extends StatefulWidget {
 }
 
 class _BarakaChessAppState extends State<BarakaChessApp> {
+  // Pre-build light & dark ThemeData ONCE so MaterialApp never re-runs
+  // ColorScheme.fromSeed or AnimatedTheme interpolation during chess moves!
+  static final ThemeData _lightTheme = buildBarakaLightTheme();
+  static final ThemeData _darkTheme = buildBarakaDarkTheme();
+
   late final PuzzleController _controller;
   late final bool _ownsController;
 
@@ -40,19 +44,14 @@ class _BarakaChessAppState extends State<BarakaChessApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: _controller,
-      builder: (context, _) {
-        final mode = _controller.progress.settings.themeMode ==
-                AppThemePreference.dark
-            ? ThemeMode.dark
-            : ThemeMode.light;
-
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: _controller.themeModeNotifier,
+      builder: (context, mode, _) {
         return MaterialApp(
           title: 'baraka.chess',
           debugShowCheckedModeBanner: false,
-          theme: buildBarakaLightTheme(),
-          darkTheme: buildBarakaDarkTheme(),
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
           themeMode: mode,
           home: LobbyScreen(controller: _controller),
         );

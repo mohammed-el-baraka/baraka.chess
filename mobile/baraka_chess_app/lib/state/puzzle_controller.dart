@@ -29,6 +29,8 @@ class AnalysisMoveNode {
     required this.san,
     required this.fen,
     required this.move,
+    required this.side,
+    required this.moveNumber,
     required this.isCheck,
     this.kingSquareInCheck,
   });
@@ -36,6 +38,8 @@ class AnalysisMoveNode {
   final String san;
   final String fen;
   final NormalMove move;
+  final Side side;
+  final int moveNumber;
   final bool isCheck;
   final Square? kingSquareInCheck;
 }
@@ -63,6 +67,11 @@ class PuzzleController extends ChangeNotifier {
   final SoundHapticsService _audio;
 
   late final ChessboardController boardController;
+
+  /// Dedicated notifier so MaterialApp only rebuilds when dark/light mode changes,
+  /// never on chess moves or ply updates.
+  final ValueNotifier<ThemeMode> themeModeNotifier =
+      ValueNotifier<ThemeMode>(ThemeMode.dark);
 
   UserProgress _progress = const UserProgress();
   PuzzleManifest? _manifest;
@@ -95,6 +104,7 @@ class PuzzleController extends ChangeNotifier {
 
   bool _outcomeRecorded = false;
   bool _madeMistake = false;
+  bool _usedAnyHint = false;
   bool _usedRevealOrFullHint = false;
   final Set<String> _sessionSeen = {};
   final List<Timer> _timers = [];
@@ -126,6 +136,9 @@ class PuzzleController extends ChangeNotifier {
   bool get isCompleted =>
       _status == PuzzleStatus.solved || _status == PuzzleStatus.revealed;
 
+  bool get isViewingHistory =>
+      !_isAnalyzing && _status == PuzzleStatus.solving && _viewPly < _currentPly;
+
   int get maxReplayPly =>
       isCompleted ? (_timeline.isEmpty ? 0 : _timeline.length - 1) : _currentPly;
 
@@ -142,14 +155,20 @@ class PuzzleController extends ChangeNotifier {
 
   Future<void> init() async {
     _progress = await _storage.load();
-    _syncAudioSettings();
+    _syncAudioAndThemeSettings();
     notifyListeners();
     await bootDataset();
   }
 
-  void _syncAudioSettings() {
+  void _syncAudioAndThemeSettings() {
     _audio.soundEnabled = _progress.settings.soundEnabled;
     _audio.hapticsEnabled = _progress.settings.hapticsEnabled;
+    final desired = _progress.settings.themeMode == AppThemePreference.dark
+        ? ThemeMode.dark
+        : ThemeMode.light;
+    if (themeModeNotifier.value != desired) {
+      themeModeNotifier.value = desired;
+    }
   }
 
   void _clearTimers() {
@@ -250,6 +269,7 @@ class PuzzleController extends ChangeNotifier {
 
     _outcomeRecorded = false;
     _madeMistake = false;
+    _usedAnyHint = false;
     _usedRevealOrFullHint = false;
 
     _emptyPoolMessage = null;
@@ -274,7 +294,7 @@ class PuzzleController extends ChangeNotifier {
     _syncBoard(animate: false);
     notifyListeners();
 
-    _schedule(const Duration(milliseconds: 420), () {
+    _schedule(const Duration(milliseconds: 380), () {
       if (_timeline.length < 2) return;
       final afterSetup = _timeline[1];
       _currentPly = 1;
@@ -308,6 +328,7 @@ class PuzzleController extends ChangeNotifier {
     _clearTimers();
     final activeMode = targetMode ?? _mode;
     final activeFilter = targetFilter ?? _filter;
+    final previousSide = _puzzle != null ? _playerSide : null;
 
     _isLoadingPuzzle = true;
     _emptyPoolMessage = null;
@@ -392,6 +413,7 @@ class PuzzleController extends ChangeNotifier {
         userRating: _progress.rating,
         seenIds: seenCombined,
         excludeId: _puzzle?.id,
+        preferredSide: previousSide?.opposite,
       );
       if (picked == null) {
         _isLoadingPuzzle = false;
@@ -430,13 +452,19 @@ class PuzzleController extends ChangeNotifier {
 
   void handleUserMove(Move move) {
     if (move is! NormalMove) return;
-    final activePuzzle = _puzzle;
+    var activePuzzle = _puzzle;
     if (activePuzzle == null || _timeline.isEmpty) return;
 
     if (_isAnalyzing) {
-      final pos = positionFromFen(activeFen);
+      final fen = activeFen;
+      final setup = Setup.parseFen(fen);
+      final pos = Chess.fromSetup(setup);
       if (!pos.isLegal(move)) return;
-      final isCapture = pos.board.pieceAt(move.to) != null;
+      final isCapture = pos.board.pieceAt(move.to) != null ||
+          (pos.board.roleAt(move.from) == Role.pawn &&
+              move.from.file != move.to.file);
+      final movingSide = pos.turn;
+      final fullMoveNumber = setup.fullmoves;
       final (nextPos, san) = pos.makeSan(move);
       if (nextPos.isCheck) {
         _audio.play(ChessSoundEffect.check);
@@ -453,6 +481,8 @@ class PuzzleController extends ChangeNotifier {
           san: san,
           fen: nextPos.fen,
           move: move,
+          side: movingSide,
+          moveNumber: fullMoveNumber,
           isCheck: nextPos.isCheck,
           kingSquareInCheck: kingInCheckSquare(nextPos),
         ),
@@ -463,6 +493,12 @@ class PuzzleController extends ChangeNotifier {
     }
 
     if (_status != PuzzleStatus.solving) return;
+    if (_viewPly != _currentPly) {
+      _viewPly = _currentPly;
+      _syncBoard(animate: true);
+      notifyListeners();
+      return;
+    }
     if (_currentPly >= activePuzzle.moves.length ||
         _currentPly >= _timeline.length) {
       return;
@@ -470,11 +506,16 @@ class PuzzleController extends ChangeNotifier {
 
     final expectedUci = activePuzzle.moves[_currentPly];
     final currentNode = _timeline[_currentPly];
+    final remainingPlies = activePuzzle.moves.length - _currentPly;
+    final isMateObjective = activePuzzle.themes.contains('mate') ||
+        (_timeline.isNotEmpty && _timeline.last.isCheckmate);
+    final allowAlternateMateIn2 = isMateObjective && remainingPlies == 3;
 
     final check = validatePlayerMove(
       currentFen: currentNode.fen,
       candidateMove: move,
       expectedUci: expectedUci,
+      allowAlternateMateIn2: allowAlternateMateIn2,
     );
     if (!check.legal) return;
 
@@ -483,10 +524,31 @@ class PuzzleController extends ChangeNotifier {
 
     if (check.correct) {
       final nextPly = _currentPly + 1;
-      final isLastMove =
-          nextPly >= activePuzzle.moves.length || check.isCheckmate;
 
-      if (check.isAlternateMate && check.fen != null && check.san != null) {
+      if (check.isAlternateMate && check.alternateContinuation != null) {
+        final (defReply, mateMove) = check.alternateContinuation!;
+        activePuzzle = Puzzle(
+          id: activePuzzle.id,
+          fen: activePuzzle.fen,
+          moves: [
+            ...activePuzzle.moves.sublist(0, _currentPly),
+            check.uci,
+            defReply,
+            mateMove,
+          ],
+          rating: activePuzzle.rating,
+          rd: activePuzzle.rd,
+          popularity: activePuzzle.popularity,
+          themes: activePuzzle.themes,
+          openingTags: activePuzzle.openingTags,
+          gameUrl: activePuzzle.gameUrl,
+        );
+        _puzzle = activePuzzle;
+        _timeline = computeSolutionTimeline(activePuzzle);
+      } else if (check.isAlternateMate &&
+          check.isCheckmate &&
+          check.fen != null &&
+          check.san != null) {
         _timeline = [
           ..._timeline.sublist(0, _currentPly + 1),
           PlyNode(
@@ -502,6 +564,9 @@ class PuzzleController extends ChangeNotifier {
           ),
         ];
       }
+
+      final isLastMove =
+          nextPly >= activePuzzle.moves.length || check.isCheckmate;
 
       _currentPly = nextPly;
       _viewPly = nextPly;
@@ -519,7 +584,9 @@ class PuzzleController extends ChangeNotifier {
           detail: check.isAlternateMate
               ? 'Found alternate checkmate (${check.san})'
               : cleanSolve
-                  ? 'Solved cleanly on the first attempt'
+                  ? (_usedAnyHint
+                      ? 'Solved with piece hint'
+                      : 'Solved cleanly on the first attempt')
                   : 'Completed after retry — saved for review',
           ratingDelta: delta,
         );
@@ -527,7 +594,7 @@ class PuzzleController extends ChangeNotifier {
         notifyListeners();
 
         if (_progress.settings.autoAdvance) {
-          _schedule(const Duration(milliseconds: 1350), () {
+          _schedule(const Duration(milliseconds: 1300), () {
             unawaited(loadNextPuzzle());
           });
         }
@@ -546,12 +613,14 @@ class PuzzleController extends ChangeNotifier {
         _feedback = FeedbackBannerState(
           tone: FeedbackTone.success,
           title: 'Good move (${check.san})!',
-          detail: 'Keep going — find the follow-up',
+          detail: check.isAlternateMate
+              ? 'Alternate forced mate — finish it off!'
+              : 'Keep going — find the follow-up',
         );
         _syncBoard(animate: true);
         notifyListeners();
 
-        _schedule(const Duration(milliseconds: 360), () {
+        _schedule(const Duration(milliseconds: 340), () {
           final replyPly = nextPly + 1;
           if (replyPly >= _timeline.length) return;
           final replyNode = _timeline[replyPly];
@@ -591,8 +660,10 @@ class PuzzleController extends ChangeNotifier {
       final delta = _recordOutcomeOnce(activePuzzle, false);
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.error,
-        title: 'Not quite (${check.san ?? move.uci})',
-        detail: 'Try again, take a hint, or view the solution',
+        title: 'Not the best move (${check.san ?? move.uci})',
+        detail: isMateObjective
+            ? 'Look for a forcing checkmate sequence'
+            : 'Try again, take a hint, or view the solution',
         ratingDelta: delta,
       );
 
@@ -611,7 +682,7 @@ class PuzzleController extends ChangeNotifier {
       }
       notifyListeners();
 
-      _schedule(const Duration(milliseconds: 560), () {
+      _schedule(const Duration(milliseconds: 480), () {
         _status = PuzzleStatus.solving;
         _shapes = const {};
         _syncBoard(animate: true);
@@ -625,11 +696,16 @@ class PuzzleController extends ChangeNotifier {
     if (activePuzzle == null || _status != PuzzleStatus.solving || _isAnalyzing) {
       return;
     }
+    if (_viewPly != _currentPly) {
+      _viewPly = _currentPly;
+      _syncBoard(animate: true);
+    }
     if (_currentPly >= activePuzzle.moves.length) return;
     final expectedMove = parseUciMove(activePuzzle.moves[_currentPly]);
     if (expectedMove == null) return;
 
     if (_hintLevel == 0) {
+      _usedAnyHint = true;
       _hintLevel = 1;
       _shapes = {
         Circle(
@@ -652,10 +728,13 @@ class PuzzleController extends ChangeNotifier {
           dest: expectedMove.to,
         ),
       };
+      final promoSuffix = expectedMove.promotion != null
+          ? ' (promote to ${expectedMove.promotion!.letter.toUpperCase()})'
+          : '';
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.warning,
         title:
-            'Solution hint: ${expectedMove.from.name.toUpperCase()} → ${expectedMove.to.name.toUpperCase()}',
+            'Solution hint: ${expectedMove.from.name.toUpperCase()} → ${expectedMove.to.name.toUpperCase()}$promoSuffix',
         detail: 'Full move shown (won’t count as a clean first-try solve)',
       );
     }
@@ -706,7 +785,7 @@ class PuzzleController extends ChangeNotifier {
     _syncBoard(animate: false);
     notifyListeners();
 
-    _schedule(const Duration(milliseconds: 340), () {
+    _schedule(const Duration(milliseconds: 320), () {
       _currentPly = 1;
       _viewPly = 1;
       _status = PuzzleStatus.solving;
@@ -780,14 +859,15 @@ class PuzzleController extends ChangeNotifier {
   void applyFilter(FilterOptions nextFilter) {
     _filter = nextFilter;
     _mode = TrainingMode.custom;
-    unawaited(loadNextPuzzle(targetMode: TrainingMode.custom, targetFilter: nextFilter));
+    unawaited(
+        loadNextPuzzle(targetMode: TrainingMode.custom, targetFilter: nextFilter));
   }
 
   void practiceTheme(String themeId) {
     final nextFilter = FilterOptions(
       themes: [themeId],
       minRating: _manifest?.ratingMin ?? 600,
-      maxRating: _manifest?.ratingMax ?? 2400,
+      maxRating: _manifest?.ratingMax ?? 2700,
       unseenOnly: false,
     );
     applyFilter(nextFilter);
@@ -805,10 +885,10 @@ class PuzzleController extends ChangeNotifier {
   }
 
   void updateSettings(UserSettings nextSettings) {
-    final urlChanged =
-        nextSettings.customPuzzleBaseUrl != _progress.settings.customPuzzleBaseUrl;
+    final urlChanged = nextSettings.customPuzzleBaseUrl !=
+        _progress.settings.customPuzzleBaseUrl;
     _progress = _progress.copyWith(settings: nextSettings);
-    _syncAudioSettings();
+    _syncAudioAndThemeSettings();
     unawaited(_storage.save(_progress));
     notifyListeners();
     if (urlChanged) {
@@ -818,7 +898,7 @@ class PuzzleController extends ChangeNotifier {
 
   void importProgress(UserProgress imported) {
     _progress = imported;
-    _syncAudioSettings();
+    _syncAudioAndThemeSettings();
     unawaited(_storage.save(_progress));
     notifyListeners();
   }
@@ -841,6 +921,7 @@ class PuzzleController extends ChangeNotifier {
     _disposed = true;
     _clearTimers();
     boardController.dispose();
+    themeModeNotifier.dispose();
     super.dispose();
   }
 }

@@ -44,13 +44,21 @@ export interface AnalysisMove {
   fen: string;
   from: string;
   to: string;
+  color: 'w' | 'b';
+  moveNumber: number;
   isCheck: boolean;
+}
+
+interface WrongMovePreview {
+  fen: string;
+  from: string;
+  to: string;
 }
 
 const DEFAULT_FILTER: FilterOptions = {
   themes: [],
   minRating: 600,
-  maxRating: 2400,
+  maxRating: 2600,
   unseenOnly: false,
 };
 
@@ -76,6 +84,7 @@ export function usePuzzleSession() {
   const [hintLevel, setHintLevel] = useState<0 | 1 | 2>(0);
   const [shakeKey, setShakeKey] = useState<number>(0);
   const [wrongShape, setWrongShape] = useState<DrawShape[] | null>(null);
+  const [wrongPreview, setWrongPreview] = useState<WrongMovePreview | null>(null);
   const [pendingPromotion, setPendingPromotion] = useState<PendingPromotion | null>(null);
   const [feedback, setFeedback] = useState<FeedbackState>({
     tone: 'neutral',
@@ -90,6 +99,7 @@ export function usePuzzleSession() {
   // Per-puzzle attempt tracking (prevents double rating penalty on retry)
   const outcomeRecordedRef = useRef<boolean>(false);
   const madeMistakeRef = useRef<boolean>(false);
+  const usedAnyHintRef = useRef<boolean>(false);
   const usedRevealOrFullHintRef = useRef<boolean>(false);
   const sessionSeenRef = useRef<Set<string>>(new Set());
   const timersRef = useRef<number[]>([]);
@@ -134,6 +144,7 @@ export function usePuzzleSession() {
 
       outcomeRecordedRef.current = false;
       madeMistakeRef.current = false;
+      usedAnyHintRef.current = false;
       usedRevealOrFullHintRef.current = false;
 
       setEmptyPoolMessage(null);
@@ -146,6 +157,7 @@ export function usePuzzleSession() {
       setStatus('setup');
       setHintLevel(0);
       setWrongShape(null);
+      setWrongPreview(null);
       setPendingPromotion(null);
       setIsAnalyzing(false);
       setAnalysisBaseFen(null);
@@ -178,7 +190,7 @@ export function usePuzzleSession() {
           detail: `Opponent played ${afterSetup.san ?? ''}`,
           ratingDelta: null,
         });
-      }, 420);
+      }, 380);
     },
     [clearTimers, scheduleTimer],
   );
@@ -199,6 +211,7 @@ export function usePuzzleSession() {
       setEmptyPoolMessage(null);
       setPendingPromotion(null);
       setWrongShape(null);
+      setWrongPreview(null);
       setIsAnalyzing(false);
 
       try {
@@ -224,7 +237,6 @@ export function usePuzzleSession() {
             );
             return;
           }
-          // Pick oldest-tried or different from current puzzle
           const sorted = [...queue].sort((a, b) => a.lastTriedAt - b.lastTriedAt);
           const pick = sorted.find((m) => m.puzzleId !== puzzle?.id) ?? sorted[0];
           const found = await puzzleRepo.getPuzzleById(pick.puzzleId, pick.rating);
@@ -264,11 +276,18 @@ export function usePuzzleSession() {
           return;
         }
 
-        // Default: Rated / Adaptive Practice
+        // Default: Rated / Adaptive Practice — alternate White/Black preference for natural variety
+        const preferredNextColor: SideColor | undefined = puzzle
+          ? playerColor === 'white'
+            ? 'black'
+            : 'white'
+          : undefined;
+
         const picked = await puzzleRepo.pickAdaptivePuzzle(
           curProgress.rating,
           seenCombined,
           puzzle?.id,
+          preferredNextColor,
         );
         if (!picked) {
           setIsLoadingPuzzle(false);
@@ -282,7 +301,7 @@ export function usePuzzleSession() {
         setManifestError(err instanceof Error ? err.message : 'Failed to load puzzle shard.');
       }
     },
-    [clearTimers, filter, mode, puzzle?.id, startPuzzleInstance],
+    [clearTimers, filter, mode, playerColor, puzzle, startPuzzleInstance],
   );
 
   // Initial manifest boot
@@ -346,6 +365,8 @@ export function usePuzzleSession() {
             ? analysisMoves[analysisMoves.length - 1].fen
             : (analysisBaseFen ?? timeline[viewPly]?.fen ?? puzzle.fen);
         const chess = new Chess(currentFen);
+        const moveColor = chess.turn();
+        const moveNumber = chess.moveNumber();
         try {
           const moved = chess.move({
             from: from as Square,
@@ -365,6 +386,8 @@ export function usePuzzleSession() {
               fen: chess.fen(),
               from: moved.from,
               to: moved.to,
+              color: moveColor,
+              moveNumber,
               isCheck: chess.inCheck(),
             },
           ]);
@@ -379,35 +402,55 @@ export function usePuzzleSession() {
       const currentNode = timeline[currentPly];
       if (!expectedUci || !currentNode) return;
 
-      const check = validatePlayerMove(currentNode.fen, from, to, expectedUci, promotion);
+      const remainingPlies = puzzle.moves.length - currentPly;
+      const isMateObjective =
+        puzzle.themes.includes('mate') || Boolean(timeline[timeline.length - 1]?.isCheckmate);
+      const allowAlternateMateIn2 = isMateObjective && remainingPlies === 3;
+
+      const check = validatePlayerMove(currentNode.fen, from, to, expectedUci, promotion, {
+        allowAlternateMateIn2,
+      });
       if (!check.legal) return;
 
       setHintLevel(0);
       setWrongShape(null);
+      setWrongPreview(null);
 
       if (check.correct) {
         const nextPly = currentPly + 1;
-        const isLastMove = nextPly >= puzzle.moves.length || check.isCheckmate;
+        let activePuzzle = puzzle;
+        let activeTimeline = timeline;
 
-        // If player found an alternate immediate checkmate, reflect it cleanly in timeline
-        if (check.isAlternateMate && check.fen && check.san) {
-          setTimeline((prev) => {
-            const copy = prev.slice(0, currentPly + 1);
-            copy.push({
-              ply: nextPly,
-              fen: check.fen!,
-              uci: check.uci,
-              san: check.san!,
-              from,
-              to,
-              color: playerColor === 'white' ? 'w' : 'b',
-              isCheck: check.isCheck,
-              isCheckmate: true,
-              isCapture: check.isCapture,
-            });
-            return copy;
+        // Branch 1: Alternate forced Mate in 2 -> dynamically splice stubborn defense + mating target
+        if (check.isAlternateMate && check.alternateContinuation) {
+          const [defReply, mateMove] = check.alternateContinuation;
+          activePuzzle = {
+            ...puzzle,
+            moves: [...puzzle.moves.slice(0, currentPly), check.uci, defReply, mateMove],
+          };
+          activeTimeline = computeSolutionTimeline(activePuzzle);
+          setPuzzle(activePuzzle);
+          setTimeline(activeTimeline);
+        } else if (check.isAlternateMate && check.isCheckmate && check.fen && check.san) {
+          // Branch 2: Alternate immediate Checkmate in 1
+          const copy = timeline.slice(0, currentPly + 1);
+          copy.push({
+            ply: nextPly,
+            fen: check.fen,
+            uci: check.uci,
+            san: check.san,
+            from,
+            to,
+            color: playerColor === 'white' ? 'w' : 'b',
+            isCheck: check.isCheck,
+            isCheckmate: true,
+            isCapture: check.isCapture,
           });
+          activeTimeline = copy;
+          setTimeline(copy);
         }
+
+        const isLastMove = nextPly >= activePuzzle.moves.length || check.isCheckmate;
 
         setCurrentPly(nextPly);
         setViewPly(nextPly);
@@ -416,14 +459,16 @@ export function usePuzzleSession() {
           setStatus('solved');
           chessAudio.play('solved');
           const cleanSolve = !madeMistakeRef.current && !usedRevealOrFullHintRef.current;
-          const delta = applyOutcomeOnce(puzzle, cleanSolve);
+          const delta = applyOutcomeOnce(activePuzzle, cleanSolve);
           setFeedback({
             tone: 'success',
             title: check.isCheckmate ? 'Checkmate! Puzzle solved' : 'Brilliant! Puzzle solved',
             detail: check.isAlternateMate
               ? `Found alternate checkmate (${check.san})`
               : cleanSolve
-                ? 'Solved cleanly on the first attempt'
+                ? usedAnyHintRef.current
+                  ? 'Solved with piece hint'
+                  : 'Solved cleanly on the first attempt'
                 : 'Completed after retry — added to review',
             ratingDelta: delta,
           });
@@ -431,10 +476,9 @@ export function usePuzzleSession() {
           if (progressRef.current.settings.autoAdvance) {
             scheduleTimer(() => {
               void loadNextPuzzle();
-            }, 1350);
+            }, 1300);
           }
         } else {
-          // Correct intermediate move -> play sound & schedule opponent's reply
           if (check.isCheck) chessAudio.play('check');
           else if (check.isPromotion) chessAudio.play('promote');
           else if (check.isCapture) chessAudio.play('capture');
@@ -444,13 +488,15 @@ export function usePuzzleSession() {
           setFeedback({
             tone: 'success',
             title: `Good move (${check.san})!`,
-            detail: 'Keep going — find the follow-up',
+            detail: check.isAlternateMate
+              ? 'Alternate forced mate — finish it off!'
+              : 'Keep going — find the follow-up',
             ratingDelta: null,
           });
 
           scheduleTimer(() => {
             const replyPly = nextPly + 1;
-            const replyNode = timeline[replyPly];
+            const replyNode = activeTimeline[replyPly];
             if (!replyNode) return;
             setCurrentPly(replyPly);
             setViewPly(replyPly);
@@ -465,31 +511,36 @@ export function usePuzzleSession() {
               detail: `Opponent replied ${replyNode.san ?? ''}`,
               ratingDelta: null,
             });
-          }, 360);
+          }, 340);
         }
       } else {
-        // Legal move, but NOT the puzzle solution
+        // Legal move, but NOT the puzzle solution: show visual preview briefly before snapping back
         madeMistakeRef.current = true;
         chessAudio.play('error');
         setShakeKey((k) => k + 1);
         setStatus('wrong');
-        setWrongShape([
-          { orig: from as Key, dest: to as Key, brush: 'red' },
-        ]);
+        if (check.fen) {
+          setWrongPreview({ fen: check.fen, from, to });
+        }
+        setWrongShape([{ orig: from as Key, dest: to as Key, brush: 'red' }]);
 
         const delta = applyOutcomeOnce(puzzle, false);
+        const hintCue = isMateObjective
+          ? 'Look for a forcing checkmate sequence'
+          : 'Try again, take a hint, or view the solution';
+
         setFeedback({
           tone: 'error',
-          title: `Not quite (${check.san ?? formatUci(from, to)})`,
-          detail: 'Try again, take a hint, or view the solution',
+          title: `Not the best move (${check.san ?? formatUci(from, to)})`,
+          detail: hintCue,
           ratingDelta: delta,
         });
 
-        // Snap back smoothly after a short beat so the player sees what they played and can retry
         scheduleTimer(() => {
-          setStatus('solving');
+          setWrongPreview(null);
           setWrongShape(null);
-        }, 560);
+          setStatus('solving');
+        }, 480);
       }
     },
     [
@@ -512,6 +563,12 @@ export function usePuzzleSession() {
     (from: string, to: string) => {
       if (!puzzle || timeline.length === 0) return;
       if (!isAnalyzing && status !== 'solving') return;
+
+      // If user had scrubbed back in history and tries to play, jump back to live ply first
+      if (!isAnalyzing && viewPly !== currentPly) {
+        setViewPly(currentPly);
+        return;
+      }
 
       const activeFen = isAnalyzing
         ? analysisMoves.length > 0
@@ -563,29 +620,34 @@ export function usePuzzleSession() {
 
   const requestHint = useCallback(() => {
     if (!puzzle || status !== 'solving' || isAnalyzing) return;
+    if (viewPly !== currentPly) {
+      setViewPly(currentPly);
+    }
     const expectedUci = puzzle.moves[currentPly];
     if (!expectedUci) return;
-    const { from, to } = parseUci(expectedUci);
+    const { from, to, promotion } = parseUci(expectedUci);
 
     if (hintLevel === 0) {
+      usedAnyHintRef.current = true;
       setHintLevel(1);
       setFeedback({
         tone: 'info',
         title: `Hint: move the piece on ${from.toUpperCase()}`,
-        detail: 'Click Hint again to reveal the destination square',
+        detail: 'Tap Hint again to reveal the destination square',
         ratingDelta: null,
       });
     } else {
       usedRevealOrFullHintRef.current = true;
       setHintLevel(2);
+      const promoLabel = promotion ? ` (promote to ${promotion.toUpperCase()})` : '';
       setFeedback({
         tone: 'warning',
-        title: `Solution hint: ${from.toUpperCase()} → ${to.toUpperCase()}`,
+        title: `Solution hint: ${from.toUpperCase()} → ${to.toUpperCase()}${promoLabel}`,
         detail: 'Full move shown (won’t count as a clean first-try solve)',
         ratingDelta: null,
       });
     }
-  }, [currentPly, hintLevel, isAnalyzing, puzzle, status]);
+  }, [currentPly, hintLevel, isAnalyzing, puzzle, status, viewPly]);
 
   const revealSolution = useCallback(() => {
     if (!puzzle || timeline.length === 0) return;
@@ -598,6 +660,7 @@ export function usePuzzleSession() {
     setStatus('revealed');
     setHintLevel(0);
     setWrongShape(null);
+    setWrongPreview(null);
     setIsAnalyzing(false);
     setAnalysisMoves([]);
     setFeedback({
@@ -616,6 +679,7 @@ export function usePuzzleSession() {
     setAnalysisMoves([]);
     setHintLevel(0);
     setWrongShape(null);
+    setWrongPreview(null);
     setPendingPromotion(null);
     setCurrentPly(0);
     setViewPly(0);
@@ -640,7 +704,7 @@ export function usePuzzleSession() {
         detail: `Opponent played ${afterSetup.san ?? ''}`,
         ratingDelta: null,
       });
-    }, 340);
+    }, 320);
   }, [clearTimers, playerColor, puzzle, scheduleTimer, timeline]);
 
   const toggleAnalyze = useCallback(() => {
@@ -659,6 +723,7 @@ export function usePuzzleSession() {
       setPendingPromotion(null);
       setHintLevel(0);
       setWrongShape(null);
+      setWrongPreview(null);
     }
   }, [clearTimers, currentPly, isAnalyzing, puzzle, timeline, viewPly]);
 
@@ -673,7 +738,6 @@ export function usePuzzleSession() {
   const goToPly = useCallback(
     (target: number) => {
       if (timeline.length === 0) return;
-      // During active solving, allow scrubbing up to currentPly; once solved/revealed, full timeline
       const maxAllowed =
         status === 'solved' || status === 'revealed' ? timeline.length - 1 : currentPly;
       const clamped = Math.max(0, Math.min(maxAllowed, target));
@@ -712,7 +776,7 @@ export function usePuzzleSession() {
       const nextFilter: FilterOptions = {
         themes: [themeId],
         minRating: manifest?.ratingMin ?? 600,
-        maxRating: manifest?.ratingMax ?? 2500,
+        maxRating: manifest?.ratingMax ?? 2700,
         unseenOnly: false,
       };
       setFilter(nextFilter);
@@ -805,6 +869,20 @@ export function usePuzzleSession() {
       };
     }
 
+    if (wrongPreview) {
+      const chess = new Chess(wrongPreview.fen);
+      const turnColor: SideColor = chess.turn() === 'w' ? 'white' : 'black';
+      return {
+        fen: wrongPreview.fen,
+        turnColor,
+        dests: new Map<Key, Key[]>(),
+        movableColor: undefined,
+        lastMove: [wrongPreview.from as Key, wrongPreview.to as Key] as [Key, Key],
+        inCheck: chess.inCheck(),
+        shapes: wrongShape ?? [],
+      };
+    }
+
     const activeNode = timeline[viewPly] ?? timeline[currentPly] ?? timeline[0];
     const chess = new Chess(activeNode.fen);
     const turnColor: SideColor = chess.turn() === 'w' ? 'white' : 'black';
@@ -848,6 +926,7 @@ export function usePuzzleSession() {
     status,
     timeline,
     viewPly,
+    wrongPreview,
     wrongShape,
   ]);
 

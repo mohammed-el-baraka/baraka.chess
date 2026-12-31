@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:dartchess/dartchess.dart';
 
 enum TrainingMode { rated, custom, mistakes }
@@ -43,6 +44,7 @@ class Puzzle {
 
   factory Puzzle.fromCompactTuple(List<dynamic> tuple) {
     final movesRaw = (tuple[2] as String? ?? '').trim();
+    final rawGame = tuple.length > 8 && tuple[8] is String ? tuple[8] as String : '';
     return Puzzle(
       id: tuple[0] as String,
       fen: tuple[1] as String,
@@ -50,18 +52,105 @@ class Puzzle {
       rating: (tuple[3] as num).toInt(),
       rd: tuple.length > 4 && tuple[4] != null ? (tuple[4] as num).toInt() : 75,
       popularity:
-          tuple.length > 5 && tuple[5] != null ? (tuple[5] as num).toInt() : 90,
+          tuple.length > 5 && tuple[5] != null ? (tuple[5] as num).toInt() : 95,
       themes: tuple.length > 6 && tuple[6] is List
-          ? (tuple[6] as List).map((e) => e.toString()).toList()
+          ? (tuple[6] as List).map((e) => e.toString()).toList(growable: false)
           : const [],
       openingTags: tuple.length > 7 && tuple[7] is List
-          ? (tuple[7] as List).map((e) => e.toString()).toList()
+          ? (tuple[7] as List).map((e) => e.toString()).toList(growable: false)
           : const [],
-      gameUrl: tuple.length > 8 && tuple[8] is String && (tuple[8] as String).isNotEmpty
-          ? tuple[8] as String
-          : null,
+      gameUrl: expandCompactGameRef(rawGame),
     );
   }
+}
+
+String? expandCompactGameRef(String? raw) {
+  if (raw == null || raw.isEmpty) return null;
+  if (raw.startsWith('http://') || raw.startsWith('https://')) return raw;
+  return 'https://lichess.org/${raw.replaceFirst('/b#', '/black#')}';
+}
+
+/// Pure top-level shard decoder safe to run inside a background `Isolate.run`
+/// so JSON decoding & hydration never block 60fps UI frames on low-end Android phones.
+List<Puzzle> decodeShardJsonText(String rawJson) {
+  final decoded = jsonDecode(rawJson) as Map<String, dynamic>;
+  final version = (decoded['version'] as num?)?.toInt() ?? 1;
+
+  if (version == 2 && decoded['packed'] is String) {
+    final packed = decoded['packed'] as String;
+    if (packed.isEmpty) return const [];
+
+    final themeTable = (decoded['themeTable'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList(growable: false);
+    final openingTable = (decoded['openingTable'] as List<dynamic>? ?? const [])
+        .map((e) => e.toString())
+        .toList(growable: false);
+
+    final lines = packed.split('\n');
+    final out = <Puzzle>[];
+    for (var i = 0; i < lines.length; i++) {
+      final line = lines[i];
+      if (line.isEmpty) continue;
+      final parts = line.split('|');
+      if (parts.length < 4) continue;
+
+      final id = parts[0];
+      final fen = parts[1];
+      final moves = parts[2].isEmpty ? const <String>[] : parts[2].split(' ');
+      final rating = int.tryParse(parts[3]) ?? 1200;
+      final themeCsv = parts.length > 4 ? parts[4] : '';
+      final openingCsv = parts.length > 5 ? parts[5] : '';
+      final gameRef = parts.length > 6 ? parts[6] : '';
+
+      List<String> themes = const [];
+      if (themeCsv.isNotEmpty) {
+        final idxs = themeCsv.split(',');
+        final mapped = <String>[];
+        for (var j = 0; j < idxs.length; j++) {
+          final parsed = int.tryParse(idxs[j], radix: 36);
+          if (parsed != null && parsed >= 0 && parsed < themeTable.length) {
+            // Reuses interned String reference from themeTable (zero extra string alloc)
+            mapped.add(themeTable[parsed]);
+          }
+        }
+        themes = List<String>.unmodifiable(mapped);
+      }
+
+      List<String> openingTags = const [];
+      if (openingCsv.isNotEmpty) {
+        final idxs = openingCsv.split(',');
+        final mapped = <String>[];
+        for (var j = 0; j < idxs.length; j++) {
+          final parsed = int.tryParse(idxs[j], radix: 36);
+          if (parsed != null && parsed >= 0 && parsed < openingTable.length) {
+            mapped.add(openingTable[parsed]);
+          }
+        }
+        openingTags = List<String>.unmodifiable(mapped);
+      }
+
+      out.add(
+        Puzzle(
+          id: id,
+          fen: fen,
+          moves: moves,
+          rating: rating,
+          rd: 75,
+          popularity: 95,
+          themes: themes,
+          openingTags: openingTags,
+          gameUrl: expandCompactGameRef(gameRef),
+        ),
+      );
+    }
+    return List<Puzzle>.unmodifiable(out);
+  }
+
+  final rawList = decoded['puzzles'] as List<dynamic>? ?? const [];
+  return rawList
+      .map((row) => Puzzle.fromCompactTuple(row as List<dynamic>))
+      .toList(growable: false);
 }
 
 class ShardMetadata {

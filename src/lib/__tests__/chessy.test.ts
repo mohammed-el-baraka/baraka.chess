@@ -17,8 +17,10 @@ import {
   recordPuzzleOutcome,
   validateImportedProgress,
 } from '../storage';
-import { PuzzleRepository } from '../puzzleLoader';
-import type { Puzzle, PuzzleManifest } from '../../types/puzzle';
+import { PuzzleRepository, decodeShardPayload } from '../puzzleLoader';
+import type { Puzzle, PuzzleManifest, ShardFile } from '../../types/puzzle';
+// @ts-expect-error ESM script module imported for symmetry invariant verification
+import { canonicalBoardKey, hasInternalSymmetry } from '../../../scripts/symmetry.mjs';
 
 const SAMPLE_MATE_IN_2: Puzzle = {
   id: 'test-opera',
@@ -38,7 +40,7 @@ const SAMPLE_UNDERPROMOTION: Puzzle = {
   rating: 2120,
   rd: 75,
   popularity: 100,
-  themes: ['promotion', 'fork', 'endgame'],
+  themes: ['promotion', 'underPromotion', 'fork', 'endgame'],
   openingTags: [],
 };
 
@@ -55,7 +57,7 @@ describe('chessEngine', () => {
 
   it('computes accurate solution timeline with SAN and checkmate flags', () => {
     const timeline = computeSolutionTimeline(SAMPLE_MATE_IN_2);
-    expect(timeline).toHaveLength(5); // ply 0 + 4 moves
+    expect(timeline).toHaveLength(5);
     expect(timeline[1].san).toBe('Nxd7');
     expect(timeline[2].san).toBe('Qb8+');
     expect(timeline[2].isCheck).toBe(true);
@@ -64,7 +66,7 @@ describe('chessEngine', () => {
     expect(timeline[4].isCheckmate).toBe(true);
   });
 
-  it('validates exact solution moves, rejects legal wrong moves, and accepts alternate checkmates', () => {
+  it('validates exact solution moves, rejects legal wrong moves, and accepts alternate checkmates in 1 and 2', () => {
     const timeline = computeSolutionTimeline(SAMPLE_MATE_IN_2);
     const afterSetupFen = timeline[1].fen;
 
@@ -73,7 +75,9 @@ describe('chessEngine', () => {
     expect(correct.correct).toBe(true);
     expect(correct.san).toBe('Qb8+');
 
-    const wrongLegal = validatePlayerMove(afterSetupFen, 'b3', 'e6', 'b3b8');
+    const wrongLegal = validatePlayerMove(afterSetupFen, 'b3', 'e6', 'b3b8', undefined, {
+      allowAlternateMateIn2: true,
+    });
     expect(wrongLegal.legal).toBe(true);
     expect(wrongLegal.correct).toBe(false);
 
@@ -84,6 +88,16 @@ describe('chessEngine', () => {
     expect(altMate.correct).toBe(true);
     expect(altMate.isAlternateMate).toBe(true);
     expect(altMate.isCheckmate).toBe(true);
+
+    // Alternate forced Mate in 2: 1. Qe8+! forces 1... Rxe8 2. Rxe8# (just like 1. Re8+ Rxe8 2. Qxe8#)
+    const dualMateIn2Fen = '2r3k1/5ppp/8/8/Q7/8/4RPPP/4R1K1 w - - 0 1';
+    const altMate2 = validatePlayerMove(dualMateIn2Fen, 'a4', 'e8', 'e2e8', undefined, {
+      allowAlternateMateIn2: true,
+    });
+    expect(altMate2.legal).toBe(true);
+    expect(altMate2.correct).toBe(true);
+    expect(altMate2.isAlternateMate).toBe(true);
+    expect(altMate2.alternateContinuation).toEqual(['c8e8', 'e2e8']);
   });
 
   it('detects pawn promotion and validates underpromotion solution moves', () => {
@@ -105,6 +119,19 @@ describe('chessEngine', () => {
   });
 });
 
+describe('anti-symmetry & color-flip detector', () => {
+  it('identifies White/Black color-reversed positions as identical canonical keys', () => {
+    const whitePos = '6rk/p5pp/8/4N3/8/8/5PPP/6K1 b - - 0 1';
+    const blackReversed = '6k1/5ppp/8/8/4n3/8/P5PP/6RK w - - 0 1';
+    expect(canonicalBoardKey(whitePos)).toBe(canonicalBoardKey(blackReversed));
+
+    // Standard starting position has internal color-rank symmetry
+    expect(hasInternalSymmetry('rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1')).toBe(
+      true,
+    );
+  });
+});
+
 describe('rating calculator', () => {
   it('increases rating on solve and decreases on failure with bounded RD decay', () => {
     const win = calculateRatingUpdate(1200, 180, 1400, true);
@@ -122,7 +149,6 @@ describe('storage & mistake queue', () => {
   it('tracks streak, theme stats, mistake queue addition and clean removal', () => {
     const init = createInitialProgress();
 
-    // Miss puzzle -> adds to mistake queue & lowers rating
     const missed = recordPuzzleOutcome(init, SAMPLE_MATE_IN_2, {
       solved: false,
       affectsRating: true,
@@ -138,7 +164,6 @@ describe('storage & mistake queue', () => {
     const weakest = getWeakestThemes(missed.next);
     expect(weakest.some((w) => w.theme === 'mateIn2' && w.accuracy === 0)).toBe(true);
 
-    // Solve cleanly in mistake review mode -> clears from queue, increments streak
     const mastered = recordPuzzleOutcome(missed.next, SAMPLE_MATE_IN_2, {
       solved: true,
       affectsRating: false,
@@ -177,7 +202,7 @@ describe('storage & mistake queue', () => {
   });
 });
 
-describe('sharded dataset manifest & dynamic loader', () => {
+describe('sharded v2 dataset manifest & lightweight dynamic loader', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
@@ -199,17 +224,24 @@ describe('sharded dataset manifest & dynamic loader', () => {
     );
   }
 
-  it('filters matching shards by rating range and tactical theme', () => {
+  it('verifies large Stockfish-verified dataset (>10,000 puzzles) and compact v2 shard decoding', () => {
     const manifestPath = path.resolve(process.cwd(), 'public/puzzles/manifest.json');
     const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8')) as PuzzleManifest;
-    expect(manifest.totalPuzzles).toBe(120);
-    expect(manifest.shards.length).toBe(8);
+    expect(manifest.totalPuzzles).toBeGreaterThanOrEqual(10000);
+    expect(manifest.shards.length).toBe(16);
+
+    const firstShardPath = path.resolve(process.cwd(), 'public/puzzles', manifest.shards[0].file);
+    const shardRaw = JSON.parse(fs.readFileSync(firstShardPath, 'utf8')) as ShardFile;
+    expect(shardRaw.version).toBe(2);
+    const decoded = decodeShardPayload(shardRaw);
+    expect(decoded.length).toBe(manifest.shards[0].count);
+    expect(decoded[0].gameUrl).toMatch(/^https:\/\/lichess\.org\//);
 
     const repo = new PuzzleRepository('./puzzles');
     const highEndMateShards = repo.getMatchingShards(manifest, {
       themes: ['mateIn3'],
       minRating: 1800,
-      maxRating: 2400,
+      maxRating: 2500,
       unseenOnly: false,
     });
     expect(highEndMateShards.length).toBeGreaterThan(0);
@@ -219,45 +251,53 @@ describe('sharded dataset manifest & dynamic loader', () => {
     }
   });
 
-  it('loads only needed rating-band shards dynamically for adaptive, filtered, and mistake lookup', async () => {
+  it('loads only 1 shard lazily for theme filters and enforces bounded LRU cache', async () => {
     mockLocalShardFetch();
     const repo = new PuzzleRepository('./puzzles');
 
-    // Adaptive pick around 1250 should load the 1200-1399 band on demand (not all 8!)
+    // Adaptive pick around 1250 loads only 1-2 shards
     const adaptive = await repo.pickAdaptivePuzzle(1250, new Set());
     expect(adaptive).not.toBeNull();
     expect(adaptive!.rating).toBeGreaterThanOrEqual(1000);
     expect(adaptive!.rating).toBeLessThanOrEqual(1599);
     expect(repo.getLoadedShardIds().length).toBeLessThanOrEqual(2);
 
-    // Theme + rating filtered pick (Smothered Mate in 1200-2000)
-    const filtered = await repo.pickFilteredPuzzle(
-      { themes: ['smotheredMate'], minRating: 1200, maxRating: 2000, unseenOnly: false },
+    // Filtered theme pick across wide rating range loads ONLY 1 shard instead of all 16!
+    const repoFiltered = new PuzzleRepository('./puzzles');
+    const filtered = await repoFiltered.pickFilteredPuzzle(
+      { themes: ['smotheredMate'], minRating: 600, maxRating: 2600, unseenOnly: false },
       new Set(),
     );
     expect(filtered.puzzle).not.toBeNull();
     expect(filtered.puzzle!.themes).toContain('smotheredMate');
-    expect(filtered.totalMatching).toBeGreaterThanOrEqual(2);
+    expect(filtered.totalMatching).toBeGreaterThanOrEqual(100);
+    expect(repoFiltered.getLoadedShardIds().length).toBe(1);
 
-    // Targeted puzzle lookup by ID + rating hint (e.g. a 2200+ master puzzle)
-    const master = await repo.getPuzzleById('ch0097', 2340);
+    // Targeted master puzzle lookup by ID + rating hint
+    const master = await repo.getPuzzleById('0wsR2', 2201);
     expect(master).not.toBeNull();
-    expect(master!.id).toBe('ch0097');
-    expect(master!.rating).toBeGreaterThanOrEqual(2200);
+    expect(master!.id).toBe('0wsR2');
+    expect(master!.rating).toBe(2201);
+
+    // LRU cap: loading all 16 shards never retains more than 6 shards in memory
+    const manifest = await repo.getManifest();
+    for (const s of manifest.shards) {
+      await repo.loadShard(s);
+    }
+    expect(repo.getLoadedShardIds().length).toBeLessThanOrEqual(6);
   });
 
   it('validates multi-move opponent auto-reply progression end-to-end across a Mate in 3 puzzle', async () => {
     mockLocalShardFetch();
     const repo = new PuzzleRepository('./puzzles');
     const { puzzle } = await repo.pickFilteredPuzzle(
-      { themes: ['mateIn3'], minRating: 1800, maxRating: 2400, unseenOnly: false },
+      { themes: ['mateIn3'], minRating: 1600, maxRating: 2400, unseenOnly: false },
       new Set(),
     );
     expect(puzzle).not.toBeNull();
     const timeline = computeSolutionTimeline(puzzle!);
-    expect(timeline.length).toBe(7); // ply 0 + 6 half-moves
+    expect(timeline.length).toBe(7);
 
-    // Simulate player moves at plies 1, 3, 5 and verify final position is checkmate
     for (let ply = 1; ply < puzzle!.moves.length; ply += 2) {
       const expected = puzzle!.moves[ply];
       const res = validatePlayerMove(

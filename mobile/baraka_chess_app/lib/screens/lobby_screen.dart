@@ -63,6 +63,16 @@ _RankInfo _rankForRating(int rating) {
   return const _RankInfo(title: 'Grandmaster Eye', nextMilestone: 2600, progress: 1.0);
 }
 
+String _formatCount(int n) {
+  final s = n.toString();
+  final buf = StringBuffer();
+  for (var i = 0; i < s.length; i++) {
+    if (i > 0 && (s.length - i) % 3 == 0) buf.write(',');
+    buf.write(s[i]);
+  }
+  return buf.toString();
+}
+
 int _solvedToday(UserProgress progress) {
   final now = DateTime.now();
   final cutoff = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
@@ -129,7 +139,7 @@ class LobbyScreen extends StatelessWidget {
         const dailyGoal = 10;
         final mistakeCount = progress.mistakeQueue.length;
         final weakest = _weakestTheme(progress);
-        final totalPuzzles = controller.manifest?.totalPuzzles ?? 120;
+        final totalPuzzles = controller.manifest?.totalPuzzles ?? 12201;
         final gold = BarakaColors.goldFor(context);
 
         return Scaffold(
@@ -394,7 +404,7 @@ class LobbyScreen extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      '$totalPuzzles verified puzzles',
+                      '${_formatCount(totalPuzzles)} verified puzzles',
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -421,7 +431,7 @@ class LobbyScreen extends StatelessWidget {
                   title: 'Themes & Rating Lab',
                   subtitle:
                       'Train specific tactical patterns and custom rating bands on demand.',
-                  badgeText: '24 Motifs',
+                  badgeText: '25 Motifs',
                   onTap: () => _openTrainer(
                     context,
                     mode: TrainingMode.custom,
@@ -478,7 +488,7 @@ class LobbyScreen extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         child: Text(
-                          'All 24 →',
+                          'All 25 →',
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -555,7 +565,7 @@ class LobbyScreen extends StatelessWidget {
                                     )
                                   else if (count != null)
                                     Text(
-                                      '$count',
+                                      _formatCount(count),
                                       style: TextStyle(
                                         fontSize: 10.5,
                                         fontWeight: FontWeight.w600,

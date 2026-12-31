@@ -29,6 +29,7 @@ export const THEME_CATALOG: ThemeMeta[] = [
   { id: 'deflection', label: 'Deflection', category: 'Advanced Tactics', shortDesc: 'Lure an overloaded defender away from its duty' },
   { id: 'attraction', label: 'Attraction', category: 'Advanced Tactics', shortDesc: 'Decoy an enemy king or piece to a vulnerable square' },
   { id: 'promotion', label: 'Promotion', category: 'Advanced Tactics', shortDesc: 'Promote or underpromote a pawn decisively' },
+  { id: 'underPromotion', label: 'Underpromotion', category: 'Advanced Tactics', shortDesc: 'Promote to a knight, rook, or bishop for mate or fork' },
   { id: 'trappedPiece', label: 'Trapped Piece', category: 'Advanced Tactics', shortDesc: 'Cut off all safe squares from an enemy piece' },
   { id: 'intermezzo', label: 'Intermezzo', category: 'Advanced Tactics', shortDesc: 'Insert an unexpected in-between move first' },
   { id: 'xRayAttack', label: 'X-Ray Attack', category: 'Advanced Tactics', shortDesc: 'Attack or defend through an intervening piece' },

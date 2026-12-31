@@ -54,8 +54,13 @@ export interface ShardFile {
   minRating: number;
   maxRating: number;
   count: number;
-  fields: string[];
-  puzzles: CompactPuzzleTuple[];
+  // v1 legacy tuple format
+  fields?: string[];
+  puzzles?: CompactPuzzleTuple[];
+  // v2 ultra-compact dictionary-packed format
+  themeTable?: string[];
+  openingTable?: string[];
+  packed?: string;
 }
 
 export type TrainingMode = 'rated' | 'custom' | 'mistakes';

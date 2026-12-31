@@ -117,10 +117,10 @@ export function Lobby({
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9 space-y-6 sm:space-y-8">
         {/* Hero Card */}
         <section className="relative overflow-hidden rounded-3xl border border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] shadow-sm">
-          {/* Atmospheric emerald radial glow + subtle checkerboard accent */}
+          {/* Atmospheric emerald radial glow (desktop/tablet only to save GPU fill-rate on low-end mobile) */}
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-35 dark:opacity-25 blur-3xl"
+            className="hidden sm:block pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-35 dark:opacity-25 blur-3xl"
             style={{
               background:
                 'radial-gradient(circle, rgba(35,99,73,0.55) 0%, rgba(75,128,98,0.22) 55%, transparent 75%)',
@@ -128,7 +128,7 @@ export function Lobby({
           />
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full opacity-20 dark:opacity-20 blur-3xl"
+            className="hidden sm:block pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full opacity-20 dark:opacity-20 blur-3xl"
             style={{
               background:
                 'radial-gradient(circle, rgba(219,188,123,0.45) 0%, transparent 70%)',
@@ -156,7 +156,7 @@ export function Lobby({
               </div>
 
               <p className="text-sm sm:text-base text-[#52605A] dark:text-[#BECABE] max-w-xl leading-relaxed">
-                Train sharper tactical calculation with adaptive Elo puzzles, 24 curated motifs,
+                Train sharper tactical calculation with adaptive Elo puzzles, 25 curated motifs,
                 mistake drills, and an instant analysis sandbox — zero ads, zero clutter.
               </p>
 
@@ -279,7 +279,7 @@ export function Lobby({
               Choose Training Mode
             </h2>
             <span className="text-xs font-medium text-[#63716A] dark:text-[#A5B4A5] tabular-nums">
-              {totalPuzzles} verified puzzles · {shardCount} rating shards
+              {totalPuzzles.toLocaleString()} verified puzzles · {shardCount} rating shards
             </span>
           </div>
 
@@ -327,7 +327,7 @@ export function Lobby({
                     <Target className="w-5 h-5" />
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF3E8] dark:bg-[#202B23] text-[#52605A] dark:text-[#BECABE]">
-                    24 Motifs
+                    25 Motifs
                   </span>
                 </div>
                 <div>
@@ -398,7 +398,7 @@ export function Lobby({
               onClick={onOpenThemes}
               className="text-xs font-bold text-[#236349] dark:text-[#AAD4AD] hover:underline"
             >
-              All 24 themes →
+              All 25 themes →
             </button>
           </div>
 
@@ -427,7 +427,7 @@ export function Lobby({
                       </span>
                     ) : count ? (
                       <span className="text-[10px] font-semibold tabular-nums text-[#63716A] dark:text-[#A5B4A5]">
-                        {count}
+                        {count.toLocaleString()}
                       </span>
                     ) : null}
                   </div>

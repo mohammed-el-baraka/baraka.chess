@@ -29,7 +29,7 @@ const Puzzle _underPromo = Puzzle(
   rating: 2120,
   rd: 75,
   popularity: 100,
-  themes: ['promotion', 'fork', 'endgame'],
+  themes: ['promotion', 'underPromotion', 'fork', 'endgame'],
   openingTags: [],
 );
 
@@ -52,7 +52,7 @@ void main() {
       expect(playerSideFromPuzzle(blackPuzzle), Side.black);
     });
 
-    test('builds accurate SAN timeline and validates moves & alternate checkmates', () {
+    test('builds accurate SAN timeline and validates moves & alternate checkmates in 1 and 2', () {
       final timeline = computeSolutionTimeline(_operaMate);
       expect(timeline.length, 5);
       expect(timeline[1].san, 'Nxd7');
@@ -72,11 +72,12 @@ void main() {
         currentFen: timeline[1].fen,
         candidateMove: parseUciMove('b3e6')!,
         expectedUci: 'b3b8',
+        allowAlternateMateIn2: true,
       );
       expect(wrong.legal, isTrue);
       expect(wrong.correct, isFalse);
 
-      // Alternate checkmate (rook promotion delivering immediate mate) accepted
+      // Alternate checkmate in 1 (rook promotion delivering immediate mate) accepted
       const promoMateFen = '7k/4Pppp/8/8/8/8/5PPP/6K1 w - - 1 2';
       final altMate = validatePlayerMove(
         currentFen: promoMateFen,
@@ -86,6 +87,18 @@ void main() {
       expect(altMate.correct, isTrue);
       expect(altMate.isAlternateMate, isTrue);
       expect(altMate.isCheckmate, isTrue);
+
+      // Alternate forced Mate in 2 accepted with dynamic defender continuation
+      const dualMate2Fen = '2r3k1/5ppp/8/8/Q7/8/4RPPP/4R1K1 w - - 0 1';
+      final altMate2 = validatePlayerMove(
+        currentFen: dualMate2Fen,
+        candidateMove: parseUciMove('a4e8')!,
+        expectedUci: 'e2e8',
+        allowAlternateMateIn2: true,
+      );
+      expect(altMate2.correct, isTrue);
+      expect(altMate2.isAlternateMate, isTrue);
+      expect(altMate2.alternateContinuation, ('c8e8', 'e2e8'));
     });
 
     test('validates underpromotion to Knight specifically', () {
@@ -147,12 +160,12 @@ void main() {
     });
   });
 
-  group('offline bundled puzzle repository', () {
-    test('loads manifest and shards offline for adaptive & filtered picks', () async {
-      final repo = PuzzleRepository();
+  group('offline bundled compact v2 puzzle repository', () {
+    test('loads 12,000+ manifest & lazy shards offline with bounded 4-shard LRU cache', () async {
+      final repo = PuzzleRepository(useIsolateParsing: false);
       final manifest = await repo.getManifest();
-      expect(manifest.totalPuzzles, 120);
-      expect(manifest.shards.length, 8);
+      expect(manifest.totalPuzzles, greaterThanOrEqualTo(10000));
+      expect(manifest.shards.length, 16);
 
       final adaptive = await repo.pickAdaptivePuzzle(
         userRating: 1250,
@@ -160,16 +173,25 @@ void main() {
       );
       expect(adaptive, isNotNull);
 
-      final filtered = await repo.pickFilteredPuzzle(
+      final filterRepo = PuzzleRepository(useIsolateParsing: false);
+      final filtered = await filterRepo.pickFilteredPuzzle(
         filter: const FilterOptions(
           themes: ['smotheredMate'],
-          minRating: 800,
-          maxRating: 2200,
+          minRating: 600,
+          maxRating: 2600,
         ),
         seenIds: const {},
       );
       expect(filtered.puzzle, isNotNull);
       expect(filtered.puzzle!.themes, contains('smotheredMate'));
+      // Single-shard lazy filter loading: only 1 shard decoded!
+      expect(filterRepo.loadedShardIds.length, 1);
+
+      // LRU eviction cap: loading all 16 shards retains at most 4 in memory
+      for (final s in manifest.shards) {
+        await repo.loadShard(s);
+      }
+      expect(repo.loadedShardIds.length, lessThanOrEqualTo(4));
     });
   });
 
@@ -179,11 +201,9 @@ void main() {
     await tester.pumpWidget(const BarakaChessApp());
     await tester.pump(const Duration(milliseconds: 500));
 
-    // Lobby renders hero CTA and training modes
     expect(find.text('Play Rated Puzzles'), findsOneWidget);
     expect(find.text('TRAINING MODES'), findsOneWidget);
 
-    // Scroll down Lobby to verify Quick-Launch Drills
     await tester.scrollUntilVisible(
       find.text('QUICK-LAUNCH DRILLS'),
       240,
@@ -192,7 +212,6 @@ void main() {
     expect(find.text('QUICK-LAUNCH DRILLS'), findsOneWidget);
     expect(find.text('Mate in 1'), findsOneWidget);
 
-    // Tap a Quick-Launch Drill to enter the locked Trainer screen
     await tester.tap(find.text('Mate in 1'));
     await tester.pump(const Duration(milliseconds: 600));
     await tester.pump(const Duration(milliseconds: 600));

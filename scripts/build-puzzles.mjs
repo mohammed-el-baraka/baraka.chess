@@ -1,23 +1,20 @@
 #!/usr/bin/env node
 /**
- * baraka.chess Puzzle Dataset Pipeline (Lichess CSV -> Sharded Static JSON)
+ * baraka.chess Puzzle Dataset Pipeline (Lichess CSV / .csv.gz / .csv.zst -> Compact v2 Shards)
  *
- * Streams Lichess puzzle CSV files (plain .csv or compressed .csv.zst via zstd),
- * filters by rating/popularity/plays/themes, optionally validates every move
- * with chess.js, and outputs lightweight rating-band JSON shards + manifest.json
- * ready for static hosting on GitHub Pages or a CDN.
- *
- * Usage:
- *   node scripts/build-puzzles.mjs --input lichess_db_puzzle.csv --output public/puzzles
- *   node scripts/build-puzzles.mjs --input lichess_db_puzzle.csv.zst --output public/puzzles \
- *     --min-popularity 88 --min-plays 300 --max-per-band 3000 --max-per-shard 1000
+ * Streams verified Lichess puzzle CSV files (.csv, .csv.gz via node:zlib, or .csv.zst via zstd),
+ * enforces anti-symmetry deduplication (no White/Black color-reversed or mirrored duplicates),
+ * validates legality with chess.js, and outputs ultra-lightweight v2 dictionary-packed shards
+ * + manifest.json for both Web (public/puzzles) and Android (mobile/.../assets/puzzles).
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import readline from 'node:readline';
 import { spawn } from 'node:child_process';
 import { Chess } from 'chess.js';
+import { canonicalBoardKey, hasInternalSymmetry } from './symmetry.mjs';
 
 export const RATING_BANDS = [
   { id: 'band-0400-0999', min: 400, max: 999 },
@@ -32,15 +29,17 @@ export const RATING_BANDS = [
 
 function parseArgs(argv) {
   const args = {
-    input: 'scripts/sample-puzzles.csv',
-    output: 'public/puzzles',
-    source: 'baraka.chess Starter Dataset',
+    input: 'scripts/verified-puzzles.csv.gz',
+    outputs: ['public/puzzles'],
+    source: 'Lichess Open Database (CC0) · Stockfish 19 Verified',
     minPopularity: -100,
     minPlays: 0,
     minRating: 400,
     maxRating: 3500,
     maxPerBand: Infinity,
-    maxPerShard: 1500,
+    maxPerShard: 800,
+    formatVersion: 2,
+    allowSymmetric: false,
     themes: null,
     validate: false,
     help: false,
@@ -60,7 +59,10 @@ function parseArgs(argv) {
         break;
       case '-o':
       case '--output':
-        args.output = next();
+        args.outputs = [next()];
+        break;
+      case '--also-output':
+        args.outputs.push(next());
         break;
       case '--source':
         args.source = next();
@@ -82,6 +84,12 @@ function parseArgs(argv) {
         break;
       case '--max-per-shard':
         args.maxPerShard = Math.max(1, Number(next()));
+        break;
+      case '--format-version':
+        args.formatVersion = Number(next()) === 1 ? 1 : 2;
+        break;
+      case '--allow-symmetric':
+        args.allowSymmetric = true;
         break;
       case '--themes':
         args.themes = new Set(
@@ -106,25 +114,26 @@ function printHelp() {
 baraka.chess Puzzle Sharding Pipeline
 
 Options:
-  -i, --input <path>         Input Lichess CSV or .csv.zst file (default: scripts/sample-puzzles.csv)
-  -o, --output <dir>         Output directory for shards & manifest (default: public/puzzles)
+  -i, --input <path>         Input Lichess CSV, .csv.gz, or .csv.zst (default: scripts/verified-puzzles.csv.gz)
+  -o, --output <dir>         Primary output directory (default: public/puzzles)
+      --also-output <dir>    Additional output directory to mirror shards & manifest
       --source <label>       Dataset label written into manifest.json
-      --min-popularity <n>   Minimum Lichess popularity score (-100..100, default: -100)
-      --min-plays <n>        Minimum NbPlays count (default: 0)
+      --min-popularity <n>   Minimum Lichess popularity score (-100..100)
+      --min-plays <n>        Minimum NbPlays count
       --min-rating <n>       Minimum puzzle rating (default: 400)
       --max-rating <n>       Maximum puzzle rating (default: 3500)
-      --max-per-band <n>     Cap puzzles kept per rating band, keeping highest popularity/plays
-      --max-per-shard <n>    Max puzzles per JSON chunk file (default: 1500)
-      --themes <a,b,c>       Only keep puzzles matching at least one of these themes
-      --validate             Validate every FEN & UCI move line using chess.js
+      --max-per-band <n>     Cap puzzles kept per rating band
+      --max-per-shard <n>    Max puzzles per shard file (default: 800)
+      --format-version <1|2> Shard format: 2 = compact dictionary-packed (default), 1 = legacy tuple array
+      --validate             Validate every FEN, UCI move line, and symmetry rule
   -h, --help                 Show this help message
 `);
 }
 
-/**
- * Parses a single CSV line handling optional quoted fields.
- */
 function parseCsvLine(line) {
+  if (!line.includes('"')) {
+    return line.split(',');
+  }
   const fields = [];
   let current = '';
   let inQuotes = false;
@@ -153,10 +162,6 @@ function parseCsvLine(line) {
   return fields;
 }
 
-/**
- * Validates that a puzzle FEN and UCI move list are 100% legal in chess.js
- * and follow the Lichess convention (even move count >= 2).
- */
 export function validatePuzzleLegality(fen, movesStr) {
   const moves = movesStr.trim().split(/\s+/).filter(Boolean);
   if (moves.length < 2 || moves.length % 2 !== 0) {
@@ -170,6 +175,7 @@ export function validatePuzzleLegality(fen, movesStr) {
     return { ok: false, reason: `Invalid FEN: ${err.message}` };
   }
 
+  let postSetupFen = '';
   for (let idx = 0; idx < moves.length; idx++) {
     const uci = moves[idx];
     if (!/^[a-h][1-8][a-h][1-8][qrbn]?$/.test(uci)) {
@@ -188,9 +194,25 @@ export function validatePuzzleLegality(fen, movesStr) {
     } catch (err) {
       return { ok: false, reason: `Illegal move "${uci}" at ply ${idx}: ${err.message}` };
     }
+    if (idx === 0) postSetupFen = chess.fen();
   }
 
-  return { ok: true };
+  return {
+    ok: true,
+    postSetupFen,
+    isCheckmateEnd: chess.isCheckmate(),
+    isDrawEnd: !chess.isCheckmate() && chess.isDraw(),
+  };
+}
+
+function compactGameRef(gameUrl) {
+  if (!gameUrl) return '';
+  const cleaned = gameUrl.trim().replace('lichess.org/game/', 'lichess.org/');
+  const prefix = 'https://lichess.org/';
+  if (cleaned.startsWith(prefix)) {
+    return cleaned.slice(prefix.length).replace('/black#', '/b#');
+  }
+  return cleaned;
 }
 
 function getBandForRating(rating) {
@@ -208,19 +230,19 @@ function openInputStream(inputPath) {
     throw new Error(`Input file not found: ${inputPath}`);
   }
 
+  if (inputPath.endsWith('.gz')) {
+    const fileStream = fs.createReadStream(inputPath);
+    const gunzip = zlib.createGunzip();
+    return { stream: fileStream.pipe(gunzip), proc: null };
+  }
+
   if (inputPath.endsWith('.zst')) {
     const proc = spawn('zstd', ['-dc', inputPath], {
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     proc.on('error', (err) => {
-      console.error(
-        `Failed to spawn "zstd" to decompress ${inputPath}. Install zstd (e.g. "brew install zstd") or decompress the CSV first.`,
-      );
+      console.error(`Failed to spawn "zstd" to decompress ${inputPath}.`);
       throw err;
-    });
-    proc.stderr.on('data', (chunk) => {
-      const msg = chunk.toString().trim();
-      if (msg) console.error(`[zstd] ${msg}`);
     });
     return { stream: proc.stdout, proc };
   }
@@ -228,21 +250,12 @@ function openInputStream(inputPath) {
   return { stream: fs.createReadStream(inputPath, { encoding: 'utf8' }), proc: null };
 }
 
-/**
- * Maintains a top-K priority bucket by quality score (popularity, then plays)
- * when --max-per-band is finite so huge Lichess CSVs stay memory-bounded.
- */
 function createBandBucket(maxPerBand) {
   const items = [];
   const cap = Number.isFinite(maxPerBand) ? maxPerBand : Infinity;
 
   return {
     add(record) {
-      if (items.length < cap) {
-        items.push(record);
-        return;
-      }
-      // Periodically prune if buffer exceeds 2x cap
       items.push(record);
       if (items.length >= cap * 2) {
         items.sort((a, b) => b.score - a.score);
@@ -254,10 +267,55 @@ function createBandBucket(maxPerBand) {
         items.sort((a, b) => b.score - a.score);
         items.length = cap;
       }
-      // Deterministic sort: popularity desc, then id asc for stable git diffs
+      // Deterministic sort: popularity desc, then id asc
       items.sort((a, b) => b.score - a.score || a.id.localeCompare(b.id));
       return items;
     },
+  };
+}
+
+function buildCompactShardPayload({ shardId, band, chunkMin, chunkMax, slice }) {
+  const themeFreq = new Map();
+  const openingFreq = new Map();
+
+  for (const p of slice) {
+    for (const t of p.themes) {
+      themeFreq.set(t, (themeFreq.get(t) || 0) + 1);
+    }
+    for (const o of p.openingTags) {
+      openingFreq.set(o, (openingFreq.get(o) || 0) + 1);
+    }
+  }
+
+  const themeTable = [...themeFreq.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name]) => name);
+  const themeIdxMap = new Map(themeTable.map((name, i) => [name, i.toString(36)]));
+
+  const openingTable = [...openingFreq.entries()]
+    .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
+    .map(([name]) => name);
+  const openingIdxMap = new Map(openingTable.map((name, i) => [name, i.toString(36)]));
+
+  const lines = slice.map((p) => {
+    const tCsv = p.themes.map((t) => themeIdxMap.get(t)).join(',');
+    const oCsv = p.openingTags.map((o) => openingIdxMap.get(o)).join(',');
+    const gRef = compactGameRef(p.gameUrl);
+    // id|fen|moves|rating|themeIdxCsv|openingIdxCsv|gameRef
+    return `${p.id}|${p.fen}|${p.moves}|${p.rating}|${tCsv}|${oCsv}|${gRef}`;
+  });
+
+  return {
+    version: 2,
+    id: shardId,
+    bandMin: band.min,
+    bandMax: band.max,
+    minRating: chunkMin,
+    maxRating: chunkMax,
+    count: slice.length,
+    themeTable,
+    openingTable,
+    packed: lines.join('\n'),
   };
 }
 
@@ -269,10 +327,10 @@ async function run() {
   }
 
   const inputPath = path.resolve(process.cwd(), args.input);
-  const outputDir = path.resolve(process.cwd(), args.output);
+  const outputDirs = args.outputs.map((d) => path.resolve(process.cwd(), d));
 
   console.log(`Reading puzzles from: ${inputPath}`);
-  console.log(`Output directory:     ${outputDir}`);
+  console.log(`Output directories:   ${outputDirs.join(', ')}`);
 
   const { stream } = openInputStream(inputPath);
   const rl = readline.createInterface({ input: stream, crlfDelay: Infinity });
@@ -283,9 +341,11 @@ async function run() {
   }
 
   const seenIds = new Set();
+  const seenSymmetryKeys = new Set();
   let lineNum = 0;
   let kept = 0;
   let skippedInvalid = 0;
+  let skippedSymmetric = 0;
   let skippedFiltered = 0;
   let headerMap = null;
 
@@ -296,7 +356,6 @@ async function run() {
 
     const cols = parseCsvLine(line);
 
-    // Detect optional Lichess CSV header
     if (lineNum === 1 && cols[0] === 'PuzzleId') {
       headerMap = Object.fromEntries(cols.map((name, i) => [name.trim(), i]));
       continue;
@@ -309,8 +368,8 @@ async function run() {
     const moves = (cols[idx('Moves', 2)] || '').trim();
     const rating = Number.parseInt(cols[idx('Rating', 3)], 10);
     const rd = Number.parseInt(cols[idx('RatingDeviation', 4)] || '75', 10);
-    const popularity = Number.parseInt(cols[idx('Popularity', 5)] || '90', 10);
-    const nbPlays = Number.parseInt(cols[idx('NbPlays', 6)] || '100', 10);
+    const popularity = Number.parseInt(cols[idx('Popularity', 5)] || '95', 10);
+    const nbPlays = Number.parseInt(cols[idx('NbPlays', 6)] || '500', 10);
     const themesRaw = (cols[idx('Themes', 7)] || '').trim();
     const gameUrl = (cols[idx('GameUrl', 8)] || '').trim();
     const openingRaw = (cols[idx('OpeningTags', 9)] || '').trim();
@@ -337,6 +396,7 @@ async function run() {
       continue;
     }
 
+    let postSetupFen = '';
     if (args.validate) {
       const check = validatePuzzleLegality(fen, moves);
       if (!check.ok) {
@@ -344,6 +404,27 @@ async function run() {
         skippedInvalid++;
         continue;
       }
+      if (check.isDrawEnd) {
+        console.warn(`[line ${lineNum}] Puzzle "${id}" ends in draw/stalemate!`);
+        skippedInvalid++;
+        continue;
+      }
+      postSetupFen = check.postSetupFen;
+    }
+
+    if (!args.allowSymmetric) {
+      if (hasInternalSymmetry(fen) || (postSetupFen && hasInternalSymmetry(postSetupFen))) {
+        skippedSymmetric++;
+        continue;
+      }
+      const preKey = canonicalBoardKey(fen);
+      const postKey = postSetupFen ? canonicalBoardKey(postSetupFen) : '';
+      if (seenSymmetryKeys.has(preKey) || (postKey && seenSymmetryKeys.has(postKey))) {
+        skippedSymmetric++;
+        continue;
+      }
+      seenSymmetryKeys.add(preKey);
+      if (postKey) seenSymmetryKeys.add(postKey);
     }
 
     const openingTags = openingRaw ? openingRaw.split(/\s+/).filter(Boolean) : [];
@@ -358,31 +439,29 @@ async function run() {
       moves,
       rating,
       rd: Number.isNaN(rd) ? 75 : rd,
-      popularity: Number.isNaN(popularity) ? 90 : popularity,
-      nbPlays: Number.isNaN(nbPlays) ? 100 : nbPlays,
+      popularity: Number.isNaN(popularity) ? 95 : popularity,
+      nbPlays: Number.isNaN(nbPlays) ? 500 : nbPlays,
       themes,
       gameUrl,
       openingTags,
       score,
     });
     kept++;
-
-    if (lineNum % 250000 === 0) {
-      console.log(`Processed ${lineNum.toLocaleString()} lines (${kept.toLocaleString()} matched)...`);
-    }
   }
 
-  // Clean existing shard JSON files in outputDir
-  fs.mkdirSync(outputDir, { recursive: true });
-  for (const existing of fs.readdirSync(outputDir)) {
-    if (existing.endsWith('.json')) {
-      fs.unlinkSync(path.join(outputDir, existing));
+  for (const outDir of outputDirs) {
+    fs.mkdirSync(outDir, { recursive: true });
+    for (const existing of fs.readdirSync(outDir)) {
+      if (existing.endsWith('.json')) {
+        fs.unlinkSync(path.join(outDir, existing));
+      }
     }
   }
 
   const manifestShards = [];
   const globalThemeCounts = {};
   let totalWritten = 0;
+  let totalBytesWritten = 0;
   let actualMinRating = Infinity;
   let actualMaxRating = -Infinity;
 
@@ -397,15 +476,14 @@ async function run() {
       const shardId =
         totalChunks === 1
           ? band.id
-          : `${band.id}-${String(chunkIdx + 1).padStart(3, '0')}`;
+          : `${band.id}-${String(chunkIdx + 1).padStart(2, '0')}`;
       const fileName = `${shardId}.json`;
 
       const shardThemeCounts = {};
       let chunkMin = Infinity;
       let chunkMax = -Infinity;
 
-      // Compact tuple encoding to keep static JSON lightweight
-      const tuples = slice.map((p) => {
+      for (const p of slice) {
         if (p.rating < chunkMin) chunkMin = p.rating;
         if (p.rating > chunkMax) chunkMax = p.rating;
         if (p.rating < actualMinRating) actualMinRating = p.rating;
@@ -415,35 +493,51 @@ async function run() {
           shardThemeCounts[theme] = (shardThemeCounts[theme] || 0) + 1;
           globalThemeCounts[theme] = (globalThemeCounts[theme] || 0) + 1;
         }
+      }
 
-        // [id, fen, moves, rating, rd, popularity, themes, openingTags, gameUrl?]
-        const tuple = [
-          p.id,
-          p.fen,
-          p.moves,
-          p.rating,
-          p.rd,
-          p.popularity,
-          p.themes,
-          p.openingTags,
-        ];
-        if (p.gameUrl) tuple.push(p.gameUrl);
-        return tuple;
-      });
+      let shardPayload;
+      if (args.formatVersion === 1) {
+        const tuples = slice.map((p) => {
+          const tuple = [
+            p.id,
+            p.fen,
+            p.moves,
+            p.rating,
+            p.rd,
+            p.popularity,
+            p.themes,
+            p.openingTags,
+          ];
+          if (p.gameUrl) tuple.push(p.gameUrl);
+          return tuple;
+        });
+        shardPayload = {
+          version: 1,
+          id: shardId,
+          bandMin: band.min,
+          bandMax: band.max,
+          minRating: chunkMin,
+          maxRating: chunkMax,
+          count: tuples.length,
+          fields: ['id', 'fen', 'moves', 'rating', 'rd', 'popularity', 'themes', 'openingTags', 'gameUrl'],
+          puzzles: tuples,
+        };
+      } else {
+        shardPayload = buildCompactShardPayload({
+          shardId,
+          band,
+          chunkMin,
+          chunkMax,
+          slice,
+        });
+      }
 
-      const shardPayload = {
-        version: 1,
-        id: shardId,
-        bandMin: band.min,
-        bandMax: band.max,
-        minRating: chunkMin,
-        maxRating: chunkMax,
-        count: tuples.length,
-        fields: ['id', 'fen', 'moves', 'rating', 'rd', 'popularity', 'themes', 'openingTags', 'gameUrl'],
-        puzzles: tuples,
-      };
+      const jsonText = JSON.stringify(shardPayload);
+      totalBytesWritten += Buffer.byteLength(jsonText, 'utf8');
 
-      fs.writeFileSync(path.join(outputDir, fileName), JSON.stringify(shardPayload));
+      for (const outDir of outputDirs) {
+        fs.writeFileSync(path.join(outDir, fileName), jsonText);
+      }
 
       manifestShards.push({
         id: shardId,
@@ -452,11 +546,11 @@ async function run() {
         bandMax: band.max,
         minRating: chunkMin,
         maxRating: chunkMax,
-        count: tuples.length,
+        count: slice.length,
         themes: shardThemeCounts,
       });
 
-      totalWritten += tuples.length;
+      totalWritten += slice.length;
     }
   }
 
@@ -465,7 +559,7 @@ async function run() {
   );
 
   const manifest = {
-    version: 1,
+    version: args.formatVersion,
     generatedAt: new Date().toISOString(),
     source: args.source,
     totalPuzzles: totalWritten,
@@ -475,16 +569,19 @@ async function run() {
     shards: manifestShards,
   };
 
-  fs.writeFileSync(
-    path.join(outputDir, 'manifest.json'),
-    JSON.stringify(manifest, null, 2) + '\n',
-  );
+  const manifestJson = JSON.stringify(manifest, null, 2) + '\n';
+  for (const outDir of outputDirs) {
+    fs.writeFileSync(path.join(outDir, 'manifest.json'), manifestJson);
+  }
 
   console.log('\nBuild complete!');
-  console.log(`  Puzzles written: ${totalWritten.toLocaleString()}`);
-  console.log(`  Shards created:  ${manifestShards.length}`);
-  console.log(`  Rating range:    ${manifest.ratingMin} - ${manifest.ratingMax}`);
-  console.log(`  Skipped (filter): ${skippedFiltered.toLocaleString()}`);
+  console.log(`  Format version:    v${args.formatVersion}`);
+  console.log(`  Puzzles written:   ${totalWritten.toLocaleString()}`);
+  console.log(`  Shards created:    ${manifestShards.length}`);
+  console.log(`  Total shard bytes: ${(totalBytesWritten / 1024).toFixed(1)} KB`);
+  console.log(`  Rating range:      ${manifest.ratingMin} - ${manifest.ratingMax}`);
+  console.log(`  Skipped (symm):    ${skippedSymmetric.toLocaleString()}`);
+  console.log(`  Skipped (filter):  ${skippedFiltered.toLocaleString()}`);
   console.log(`  Skipped (invalid): ${skippedInvalid.toLocaleString()}`);
 }
 

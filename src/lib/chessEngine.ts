@@ -22,6 +22,9 @@ export function formatUci(from: string, to: string, promotion?: string): string 
 export function getPlayerColorFromPuzzle(puzzle: Puzzle): SideColor {
   // Lichess convention: puzzle.fen is BEFORE opponent's setup move (moves[0]).
   // Therefore, the player plays the opposite color of puzzle.fen's active side.
+  const turnToken = puzzle.fen.split(' ')[1];
+  if (turnToken === 'w') return 'black';
+  if (turnToken === 'b') return 'white';
   const chess = new Chess(puzzle.fen);
   return chess.turn() === 'w' ? 'black' : 'white';
 }
@@ -89,10 +92,70 @@ export function computeSolutionTimeline(puzzle: Puzzle): PlyNode[] {
   return timeline;
 }
 
+/**
+ * Checks if `attacker` can force checkmate in 1 move against EVERY legal defender reply
+ * from `chess` (where it is currently the defender's turn).
+ * If true, returns the defender's most stubborn reply + attacker's mating response!
+ */
+function proveForcedMateInOneAfterReply(
+  chess: Chess,
+  attacker: 'w' | 'b',
+): { defenderReplyUci: string; matingUci: string } | null {
+  if (chess.turn() === attacker || chess.isGameOver()) return null;
+  const defenderMoves = chess.moves({ verbose: true });
+  if (defenderMoves.length === 0) return null;
+
+  let chosenReplyUci = '';
+  let chosenMateUci = '';
+  let fewestMatesForDefenderReply = Infinity;
+
+  for (const defMove of defenderMoves) {
+    chess.move(defMove);
+    if (chess.isDraw()) {
+      chess.undo();
+      return null;
+    }
+
+    const attackerMoves = chess.moves({ verbose: true });
+    let mateOptions = 0;
+    let firstMateUci = '';
+
+    for (const attMove of attackerMoves) {
+      chess.move(attMove);
+      const mated = chess.isCheckmate();
+      chess.undo();
+      if (mated) {
+        mateOptions++;
+        if (!firstMateUci) {
+          firstMateUci = formatUci(attMove.from, attMove.to, attMove.promotion);
+        }
+      }
+    }
+
+    chess.undo();
+    if (mateOptions === 0) {
+      // Defender has an escape that avoids Mate in 1!
+      return null;
+    }
+
+    if (mateOptions < fewestMatesForDefenderReply) {
+      fewestMatesForDefenderReply = mateOptions;
+      chosenReplyUci = formatUci(defMove.from, defMove.to, defMove.promotion);
+      chosenMateUci = firstMateUci;
+    }
+  }
+
+  return {
+    defenderReplyUci: chosenReplyUci,
+    matingUci: chosenMateUci,
+  };
+}
+
 export interface MoveValidationResult {
   legal: boolean;
   correct: boolean;
   isAlternateMate: boolean;
+  alternateContinuation?: [string, string]; // [defenderReplyUci, matingUci] for alternate Mate in 2
   isCapture: boolean;
   isCheck: boolean;
   isCheckmate: boolean;
@@ -104,7 +167,11 @@ export interface MoveValidationResult {
 
 /**
  * Validates a player's candidate move against the expected UCI move at the current ply.
- * Accepts either an exact UCI match OR any legal move that delivers immediate checkmate.
+ * Accepts:
+ *   1. Exact UCI match with the solution line
+ *   2. Any legal move that delivers immediate checkmate (Mate in 1)
+ *   3. When 2 player moves remain in a checkmate puzzle (Mate in 2), any legal move
+ *      that provably forces checkmate on the very next move against ALL opponent replies.
  */
 export function validatePlayerMove(
   currentFen: string,
@@ -112,8 +179,10 @@ export function validatePlayerMove(
   to: string,
   expectedUci: string,
   promotion?: PieceSymbol,
+  options?: { allowAlternateMateIn2?: boolean },
 ): MoveValidationResult {
   const chess = new Chess(currentFen);
+  const attackerColor = chess.turn();
   const candidateUci = formatUci(from, to, promotion);
 
   let moveResult;
@@ -151,12 +220,22 @@ export function validatePlayerMove(
 
   const exactMatch = candidateUci === expectedUci;
   const isCheckmate = chess.isCheckmate();
-  const isAlternateMate = !exactMatch && isCheckmate;
+  let isAlternateMate = !exactMatch && isCheckmate;
+  let alternateContinuation: [string, string] | undefined;
+
+  if (!exactMatch && !isCheckmate && options?.allowAlternateMateIn2) {
+    const forced = proveForcedMateInOneAfterReply(chess, attackerColor);
+    if (forced) {
+      isAlternateMate = true;
+      alternateContinuation = [forced.defenderReplyUci, forced.matingUci];
+    }
+  }
 
   return {
     legal: true,
     correct: exactMatch || isAlternateMate,
     isAlternateMate,
+    ...(alternateContinuation ? { alternateContinuation } : {}),
     isCapture: Boolean(moveResult.captured),
     isCheck: chess.inCheck(),
     isCheckmate,

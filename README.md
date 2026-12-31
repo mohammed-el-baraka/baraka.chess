@@ -34,7 +34,8 @@ Most chess puzzle platforms lock daily puzzles behind paywalls, flood the screen
 **`baraka.chess`** strips everything back to pure tactical flow:
 
 - **A Focused Tactics Lobby** — Track your live Elo rank (*Apprentice* → *Grandmaster Eye*), daily solving goal, active streak, and weakest tactical motifs from one clean home screen.
-- **Three Purpose-Built Arenas** — Climb in **Rated Adaptive**, isolate any of **24 tactical motifs** (Forks, Pins, Sacrifices, Smothered Mates, Endgames, Underpromotions) in the **Theme & Rating Lab**, or turn missed positions into muscle memory inside **Mistake Review**.
+- **Three Purpose-Built Arenas** — Climb in **Rated Adaptive**, isolate any of **25 tactical motifs** (Forks, Pins, Sacrifices, Smothered Mates, Endgames, Underpromotions) in the **Theme & Rating Lab**, or turn missed positions into muscle memory inside **Mistake Review**.
+- **12,201 Stockfish-19-Verified Real-Game Puzzles** — Curated from high-popularity human games in the Lichess Open Database (CC0), independently verified with **Stockfish 19 NNUE (`MultiPV=2`)** for strict single-solution uniqueness and post-line safety, deduplicated across all 4 board symmetries (zero White/Black color-reversed clones), and packed into **~680 KB** of compact v2 shards.
 - **Built for Touch & Flow** — A Chess.com-inspired locked mobile viewport keeps piece drags crisp and completely immune to accidental page scrolling, paired with instant tap-to-move, 2-step progressive hints, full solution replay (`|< < > >|`), and a free **Analysis Sandbox**.
 - **Private & Portable** — No sign-up walls, no cloud lock-in, no ads. Your rating history, streak, and theme accuracy stay privately on your device and move cleanly between web and Android via one-click JSON backup.
 

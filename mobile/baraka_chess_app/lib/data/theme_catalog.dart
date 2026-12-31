@@ -27,6 +27,7 @@ const List<ThemeMeta> kThemeCatalog = [
   ThemeMeta(id: 'deflection', label: 'Deflection', category: 'Advanced Tactics'),
   ThemeMeta(id: 'attraction', label: 'Attraction', category: 'Advanced Tactics'),
   ThemeMeta(id: 'promotion', label: 'Promotion', category: 'Advanced Tactics'),
+  ThemeMeta(id: 'underPromotion', label: 'Underpromotion', category: 'Advanced Tactics'),
   ThemeMeta(id: 'trappedPiece', label: 'Trapped Piece', category: 'Advanced Tactics'),
   ThemeMeta(id: 'intermezzo', label: 'Intermezzo', category: 'Advanced Tactics'),
   ThemeMeta(id: 'xRayAttack', label: 'X-Ray Attack', category: 'Advanced Tactics'),

@@ -1,6 +1,6 @@
 {
   "name": "baraka-chess",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "build:puzzles": "node scripts/build-puzzles.mjs --input scripts/sample-puzzles.csv --output public/puzzles --validate",
+    "build:puzzles": "node scripts/build-puzzles.mjs --input scripts/verified-puzzles.csv.gz --output public/puzzles --also-output mobile/baraka_chess_app/assets/puzzles --validate",
     "verify:puzzles": "node scripts/verify-dataset.mjs"
   },
   "dependencies": {

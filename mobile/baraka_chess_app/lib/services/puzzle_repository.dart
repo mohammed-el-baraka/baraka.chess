@@ -1,21 +1,34 @@
+import 'dart:collection';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:math';
+import 'package:dartchess/dartchess.dart' show Side;
 import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:http/http.dart' as http;
 import '../models/puzzle.dart';
+import 'chess_engine.dart';
+
+/// Keep at most 4 decoded shards in RAM at a time (~3,000 puzzles < 1 MB heap)
+/// so low-RAM Android devices stay effortlessly fast even over long sessions.
+const int _maxCachedShards = 4;
 
 class PuzzleRepository {
-  PuzzleRepository({AssetBundle? bundle, http.Client? client})
-      : _bundle = bundle ?? rootBundle,
+  PuzzleRepository({
+    AssetBundle? bundle,
+    http.Client? client,
+    this.useIsolateParsing = true,
+  })  : _bundle = bundle ?? rootBundle,
         _client = client ?? http.Client();
 
   final AssetBundle _bundle;
   final http.Client _client;
+  final bool useIsolateParsing;
   final Random _random = Random();
 
   String _externalBaseUrl = '';
   PuzzleManifest? _manifest;
-  final Map<String, List<Puzzle>> _shardCache = {};
+  final LinkedHashMap<String, List<Puzzle>> _shardCache = LinkedHashMap();
+  final Map<String, Future<List<Puzzle>>> _inFlightShards = {};
   final Map<String, Puzzle> _puzzleIndex = {};
 
   String get externalBaseUrl => _externalBaseUrl;
@@ -28,7 +41,23 @@ class PuzzleRepository {
       _externalBaseUrl = normalized;
       _manifest = null;
       _shardCache.clear();
+      _inFlightShards.clear();
       _puzzleIndex.clear();
+    }
+  }
+
+  void _touchShardLru(String shardId, List<Puzzle> puzzles) {
+    _shardCache.remove(shardId);
+    _shardCache[shardId] = puzzles;
+
+    while (_shardCache.length > _maxCachedShards) {
+      final oldestKey = _shardCache.keys.first;
+      final evicted = _shardCache.remove(oldestKey);
+      if (evicted != null) {
+        for (final p in evicted) {
+          _puzzleIndex.remove(p.id);
+        }
+      }
     }
   }
 
@@ -61,20 +90,35 @@ class PuzzleRepository {
 
   Future<List<Puzzle>> loadShard(ShardMetadata shard) async {
     final cached = _shardCache[shard.id];
-    if (cached != null) return cached;
-
-    final text = await _readJsonText(shard.file);
-    final decoded = jsonDecode(text) as Map<String, dynamic>;
-    final rawList = decoded['puzzles'] as List<dynamic>? ?? const [];
-    final puzzles = rawList
-        .map((row) => Puzzle.fromCompactTuple(row as List<dynamic>))
-        .toList(growable: false);
-
-    _shardCache[shard.id] = puzzles;
-    for (final p in puzzles) {
-      _puzzleIndex[p.id] = p;
+    if (cached != null) {
+      _touchShardLru(shard.id, cached);
+      return cached;
     }
-    return puzzles;
+
+    final pending = _inFlightShards[shard.id];
+    if (pending != null) return pending;
+
+    final future = () async {
+      final text = await _readJsonText(shard.file);
+      // Compact v2 ~85 KB shards decode in ~1.2ms without isolate spawn overhead;
+      // offload larger external/legacy shards (>256 KB) to a background isolate.
+      final puzzles = useIsolateParsing && text.length > 262144
+          ? await Isolate.run(() => decodeShardJsonText(text))
+          : decodeShardJsonText(text);
+
+      for (final p in puzzles) {
+        _puzzleIndex[p.id] = p;
+      }
+      _touchShardLru(shard.id, puzzles);
+      return puzzles;
+    }();
+
+    _inFlightShards[shard.id] = future;
+    try {
+      return await future;
+    } finally {
+      _inFlightShards.remove(shard.id);
+    }
   }
 
   List<ShardMetadata> getMatchingShards(
@@ -90,13 +134,64 @@ class PuzzleRepository {
     }).toList(growable: false);
   }
 
+  int _estimateMatchingCount(
+    List<ShardMetadata> shards,
+    FilterOptions filter,
+  ) {
+    var total = 0;
+    for (final s in shards) {
+      final span = max(1, s.maxRating - s.minRating);
+      final overMin = max(s.minRating, filter.minRating);
+      final overMax = min(s.maxRating, filter.maxRating);
+      final ratio = ((overMax - overMin + 1) / (span + 1)).clamp(0.15, 1.0);
+
+      if (filter.themes.isEmpty) {
+        total += (s.count * ratio).round();
+      } else if (filter.themes.length == 1) {
+        total += ((s.themes[filter.themes.first] ?? 0) * ratio).round();
+      } else {
+        var sum = 0;
+        for (final t in filter.themes) {
+          sum += s.themes[t] ?? 0;
+        }
+        total += (min(s.count, sum) * ratio).round();
+      }
+    }
+    return total;
+  }
+
+  List<ShardMetadata> _weightedShuffleShards(
+    List<ShardMetadata> shards,
+    FilterOptions filter,
+  ) {
+    final scored = shards.map((s) {
+      var weight = s.count;
+      if (filter.themes.isNotEmpty) {
+        weight = 0;
+        for (final t in filter.themes) {
+          weight += s.themes[t] ?? 0;
+        }
+        if (weight < 1) weight = 1;
+      }
+      final key = pow(max(1e-9, _random.nextDouble()), 1.0 / weight).toDouble();
+      return (shard: s, key: key);
+    }).toList()
+      ..sort((a, b) => b.key.compareTo(a.key));
+    return scored.map((e) => e.shard).toList(growable: false);
+  }
+
   Future<Puzzle?> pickAdaptivePuzzle({
     required int userRating,
     required Set<String> seenIds,
     String? excludeId,
+    Side? preferredSide,
   }) async {
     final manifest = await getManifest();
     if (manifest.shards.isEmpty) return null;
+
+    final tieBreaker = <String, double>{
+      for (final s in manifest.shards) s.id: _random.nextDouble(),
+    };
 
     final sortedShards = List<ShardMetadata>.from(manifest.shards)
       ..sort((a, b) {
@@ -110,7 +205,9 @@ class PuzzleRepository {
             : userRating > b.maxRating
                 ? userRating - b.maxRating
                 : 0;
-        return distA.compareTo(distB);
+        final cmp = distA.compareTo(distB);
+        if (cmp != 0) return cmp;
+        return (tieBreaker[a.id] ?? 0).compareTo(tieBreaker[b.id] ?? 0);
       });
 
     final pool = <Puzzle>[];
@@ -122,26 +219,34 @@ class PuzzleRepository {
           .where((p) =>
               p.id != excludeId &&
               !seenIds.contains(p.id) &&
-              (p.rating - userRating).abs() <= 220)
+              (p.rating - userRating).abs() <= 180)
           .toList();
-      if (unseenNear.length >= 3) {
-        return _pickClosest(unseenNear, userRating);
+      if (unseenNear.length >= 6) {
+        return _pickClosest(unseenNear, userRating, preferredSide);
       }
       if (i >= 1) {
         final unseenAny = pool
             .where((p) => p.id != excludeId && !seenIds.contains(p.id))
             .toList();
         if (unseenAny.isNotEmpty) {
-          return _pickClosest(unseenAny, userRating);
+          return _pickClosest(unseenAny, userRating, preferredSide);
         }
       }
     }
 
+    final unseenFallback =
+        pool.where((p) => p.id != excludeId && !seenIds.contains(p.id)).toList();
+    if (unseenFallback.isNotEmpty) {
+      return _pickClosest(unseenFallback, userRating, preferredSide);
+    }
+
     final recycle = pool.where((p) => p.id != excludeId).toList();
-    if (recycle.isNotEmpty) return _pickClosest(recycle, userRating);
+    if (recycle.isNotEmpty) return _pickClosest(recycle, userRating, preferredSide);
     return pool.isEmpty ? null : pool.first;
   }
 
+  /// Lazily loads ONE weighted-random matching shard first instead of parsing
+  /// all shards simultaneously — keeping RAM & CPU super light on budget phones.
   Future<({Puzzle? puzzle, int totalMatching})> pickFilteredPuzzle({
     required FilterOptions filter,
     required Set<String> seenIds,
@@ -153,39 +258,56 @@ class PuzzleRepository {
       return (puzzle: null, totalMatching: 0);
     }
 
-    final all = <Puzzle>[];
-    for (final shard in matchingShards) {
-      final loaded = await loadShard(shard);
+    final estimatedTotal = _estimateMatchingCount(matchingShards, filter);
+    final orderedShards = _weightedShuffleShards(matchingShards, filter);
+
+    final recyclePool = <Puzzle>[];
+    var exactAccum = 0;
+    var loadedAll = true;
+
+    for (var i = 0; i < orderedShards.length; i++) {
+      final loaded = await loadShard(orderedShards[i]);
+      final matchingInShard = <Puzzle>[];
+
       for (final p in loaded) {
         if (p.rating < filter.minRating || p.rating > filter.maxRating) continue;
         if (filter.themes.isNotEmpty &&
             !filter.themes.any((t) => p.themes.contains(t))) {
           continue;
         }
-        all.add(p);
+        matchingInShard.add(p);
+      }
+
+      exactAccum += matchingInShard.length;
+
+      final unseen = matchingInShard
+          .where((p) => p.id != excludeId && !seenIds.contains(p.id))
+          .toList();
+      if (unseen.isNotEmpty) {
+        if (i < orderedShards.length - 1) loadedAll = false;
+        return (
+          puzzle: unseen[_random.nextInt(unseen.length)],
+          totalMatching: loadedAll ? exactAccum : max(exactAccum, estimatedTotal),
+        );
+      }
+
+      if (!filter.unseenOnly && recyclePool.length < 32) {
+        for (final p in matchingInShard) {
+          if (p.id != excludeId) recyclePool.add(p);
+        }
       }
     }
 
-    if (all.isEmpty) return (puzzle: null, totalMatching: 0);
+    if (exactAccum == 0) return (puzzle: null, totalMatching: 0);
+    if (filter.unseenOnly) return (puzzle: null, totalMatching: exactAccum);
 
-    final unseen = all
-        .where((p) => p.id != excludeId && !seenIds.contains(p.id))
-        .toList();
-    if (unseen.isNotEmpty) {
+    if (recyclePool.isNotEmpty) {
       return (
-        puzzle: unseen[_random.nextInt(unseen.length)],
-        totalMatching: all.length,
+        puzzle: recyclePool[_random.nextInt(recyclePool.length)],
+        totalMatching: exactAccum,
       );
     }
-
-    if (filter.unseenOnly) {
-      return (puzzle: null, totalMatching: all.length);
-    }
-
-    final pool = all.where((p) => p.id != excludeId).toList();
-    final picked =
-        pool.isNotEmpty ? pool[_random.nextInt(pool.length)] : all.first;
-    return (puzzle: picked, totalMatching: all.length);
+    return (puzzle: null, totalMatching: exactAccum);
   }
 
   Future<Puzzle?> getPuzzleById(String puzzleId, {int? ratingHint}) async {
@@ -196,6 +318,11 @@ class PuzzleRepository {
     final shards = List<ShardMetadata>.from(manifest.shards);
     if (ratingHint != null) {
       shards.sort((a, b) {
+        final exactA =
+            ratingHint >= a.minRating && ratingHint <= a.maxRating ? 0 : 1;
+        final exactB =
+            ratingHint >= b.minRating && ratingHint <= b.maxRating ? 0 : 1;
+        if (exactA != exactB) return exactA.compareTo(exactB);
         final inA =
             ratingHint >= a.bandMin && ratingHint <= a.bandMax ? 0 : 1;
         final inB =
@@ -215,11 +342,23 @@ class PuzzleRepository {
     return null;
   }
 
-  Puzzle _pickClosest(List<Puzzle> candidates, int targetRating) {
+  Puzzle _pickClosest(
+    List<Puzzle> candidates,
+    int targetRating,
+    Side? preferredSide,
+  ) {
     final sorted = List<Puzzle>.from(candidates)
       ..sort((a, b) =>
           (a.rating - targetRating).abs().compareTo((b.rating - targetRating).abs()));
-    final topN = sorted.take(min(6, sorted.length)).toList();
+    final topN = sorted.take(min(14, sorted.length)).toList(growable: false);
+    if (preferredSide != null && _random.nextDouble() < 0.72) {
+      final matchingColor = topN
+          .where((p) => playerSideFromPuzzle(p) == preferredSide)
+          .toList(growable: false);
+      if (matchingColor.isNotEmpty) {
+        return matchingColor[_random.nextInt(matchingColor.length)];
+      }
+    }
     return topN[_random.nextInt(topN.length)];
   }
 }

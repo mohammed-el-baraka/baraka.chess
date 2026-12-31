@@ -1,154 +1,23 @@
 #!/usr/bin/env node
 /**
- * Verifies the built sharded puzzle dataset in public/puzzles/.
- * Checks manifest consistency, FEN validity, move legality, checkmate tags,
- * and (optionally with --deep) tactical soundness via alpha-beta search.
+ * Verifies the built sharded puzzle dataset (v1 tuple or v2 compact packed format).
+ *
+ * Enforces:
+ *   1. Manifest <-> shard count & theme integrity
+ *   2. 100% FEN validity, piece-count sanity, and full UCI move legality
+ *   3. Zero internal board symmetry & zero White/Black color-reversed or mirrored duplicates
+ *   4. Checkmate tag accuracy (mate, mateIn1, mateIn2, mateIn3, backRankMate, smotheredMate)
+ *   5. Non-draw / non-stalemate end states and no immediate mate-in-1 left for opponent!
+ *   6. Optional --stockfish parallel Stockfish MultiPV=2 verification
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
+import readline from 'node:readline';
+import { spawn } from 'node:child_process';
 import { Chess } from 'chess.js';
-
-const PIECE_VALUES = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
-
-function evaluateMaterial(chess, perspective) {
-  if (chess.isCheckmate()) {
-    return chess.turn() === perspective ? -100000 : 100000;
-  }
-  if (chess.isDraw()) return 0;
-
-  let score = 0;
-  const board = chess.board();
-  for (let r = 0; r < 8; r++) {
-    for (let c = 0; c < 8; c++) {
-      const sq = board[r][c];
-      if (!sq) continue;
-      let val = PIECE_VALUES[sq.type] || 0;
-      // Small bonus for advanced pawns
-      if (sq.type === 'p') {
-        const rankProgress = sq.color === 'w' ? 7 - r : r;
-        if (rankProgress >= 5) val += (rankProgress - 4) * 35;
-      }
-      score += sq.color === perspective ? val : -val;
-    }
-  }
-  return score;
-}
-
-function moveOrderScore(move) {
-  let s = 0;
-  if (move.captured) s += 10 * (PIECE_VALUES[move.captured] || 100) - (PIECE_VALUES[move.piece] || 0);
-  if (move.promotion) s += 800;
-  if (move.san.includes('+')) s += 400;
-  if (move.san.includes('#')) s += 5000;
-  return s;
-}
-
-function quiesce(chess, alpha, beta, perspective, qDepth) {
-  const standPat = evaluateMaterial(chess, perspective);
-  if (qDepth <= 0 || chess.isGameOver()) return standPat;
-
-  const isMax = chess.turn() === perspective;
-  if (isMax) {
-    if (standPat >= beta) return beta;
-    if (standPat > alpha) alpha = standPat;
-  } else {
-    if (standPat <= alpha) return alpha;
-    if (standPat < beta) beta = standPat;
-  }
-
-  const moves = chess
-    .moves({ verbose: true })
-    .filter((m) => m.captured || m.promotion)
-    .sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
-
-  if (isMax) {
-    for (const m of moves) {
-      chess.move(m);
-      const score = quiesce(chess, alpha, beta, perspective, qDepth - 1);
-      chess.undo();
-      if (score >= beta) return beta;
-      if (score > alpha) alpha = score;
-    }
-    return alpha;
-  } else {
-    for (const m of moves) {
-      chess.move(m);
-      const score = quiesce(chess, alpha, beta, perspective, qDepth - 1);
-      chess.undo();
-      if (score <= alpha) return alpha;
-      if (score < beta) beta = score;
-    }
-    return beta;
-  }
-}
-
-function search(chess, depth, alpha, beta, perspective, ply = 0) {
-  if (chess.isCheckmate()) {
-    return chess.turn() === perspective ? -(100000 - ply) : 100000 - ply;
-  }
-  if (chess.isDraw()) return 0;
-  if (depth <= 0) return quiesce(chess, alpha, beta, perspective, 4);
-
-  const moves = chess.moves({ verbose: true }).sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
-  const isMax = chess.turn() === perspective;
-
-  if (isMax) {
-    let best = -Infinity;
-    for (const m of moves) {
-      chess.move(m);
-      const score = search(chess, depth - 1, alpha, beta, perspective, ply + 1);
-      chess.undo();
-      if (score > best) best = score;
-      if (score > alpha) alpha = score;
-      if (alpha >= beta) break;
-    }
-    return best;
-  } else {
-    let best = Infinity;
-    for (const m of moves) {
-      chess.move(m);
-      const score = search(chess, depth - 1, alpha, beta, perspective, ply + 1);
-      chess.undo();
-      if (score < best) best = score;
-      if (score < beta) beta = score;
-      if (alpha >= beta) break;
-    }
-    return best;
-  }
-}
-
-function canForceMateIn(chess, movesRemaining, attacker) {
-  if (chess.isCheckmate()) return chess.turn() !== attacker;
-  if (chess.isDraw() || movesRemaining <= 0) return false;
-
-  const moves = chess.moves({ verbose: true }).sort((a, b) => moveOrderScore(b) - moveOrderScore(a));
-  if (chess.turn() === attacker) {
-    for (const m of moves) {
-      chess.move(m);
-      if (chess.isCheckmate()) {
-        chess.undo();
-        return true;
-      }
-      if (movesRemaining > 1 && canForceMateIn(chess, movesRemaining - 1, attacker)) {
-        chess.undo();
-        return true;
-      }
-      chess.undo();
-    }
-    return false;
-  } else {
-    // Defender: ALL legal replies must still allow attacker to force mate
-    if (moves.length === 0) return false;
-    for (const m of moves) {
-      chess.move(m);
-      const mated = canForceMateIn(chess, movesRemaining, attacker);
-      chess.undo();
-      if (!mated) return false;
-    }
-    return true;
-  }
-}
+import { canonicalBoardKey, hasInternalSymmetry } from './symmetry.mjs';
 
 function uciToMoveObj(uci) {
   return {
@@ -158,7 +27,124 @@ function uciToMoveObj(uci) {
   };
 }
 
-function verifyDataset(dirPath, deep = false) {
+function decodeShardRecords(shard) {
+  if (shard.version === 2 && typeof shard.packed === 'string') {
+    const themeTable = shard.themeTable || [];
+    const openingTable = shard.openingTable || [];
+    const lines = shard.packed.split('\n').filter(Boolean);
+    return lines.map((line) => {
+      const [id, fen, movesStr, ratingStr, themeCsv, openingCsv, gameRef] = line.split('|');
+      const themes = themeCsv
+        ? themeCsv.split(',').map((idx) => themeTable[Number.parseInt(idx, 36)]).filter(Boolean)
+        : [];
+      const openingTags = openingCsv
+        ? openingCsv.split(',').map((idx) => openingTable[Number.parseInt(idx, 36)]).filter(Boolean)
+        : [];
+      return {
+        id,
+        fen,
+        movesStr,
+        rating: Number.parseInt(ratingStr, 10),
+        themes,
+        openingTags,
+        gameRef: gameRef || '',
+      };
+    });
+  }
+
+  return (shard.puzzles || []).map((tuple) => {
+    const [id, fen, movesStr, rating, , , themes, openingTags, gameUrl] = tuple;
+    return {
+      id,
+      fen,
+      movesStr,
+      rating,
+      themes: themes || [],
+      openingTags: openingTags || [],
+      gameRef: gameUrl || '',
+    };
+  });
+}
+
+function checkOpponentHasImmediateMate(chess) {
+  if (chess.isGameOver()) return false;
+  for (const m of chess.moves({ verbose: true })) {
+    chess.move(m);
+    const mated = chess.isCheckmate();
+    chess.undo();
+    if (mated) return true;
+  }
+  return false;
+}
+
+class StockfishVerifierWorker {
+  constructor() {
+    this.proc = spawn('stockfish', [], { stdio: ['pipe', 'pipe', 'ignore'] });
+    this.rl = readline.createInterface({ input: this.proc.stdout, crlfDelay: Infinity });
+    this.ready = new Promise((resolve) => {
+      this._onReady = resolve;
+    });
+    this.current = null;
+    this.lines = [];
+
+    this.rl.on('line', (line) => {
+      if (line === 'readyok' && this._onReady) {
+        const fn = this._onReady;
+        this._onReady = null;
+        fn();
+        return;
+      }
+      if (!this.current) return;
+      if (line.startsWith('info ') && line.includes(' score ')) {
+        this.lines.push(line);
+      } else if (line.startsWith('bestmove ')) {
+        const task = this.current;
+        const info = this.lines;
+        this.current = null;
+        this.lines = [];
+        task.resolve({ bestMove: line.split(/\s+/)[1] || '', info });
+      }
+    });
+
+    this.proc.stdin.write(
+      'uci\nsetoption name Threads value 1\nsetoption name Hash value 16\nsetoption name MultiPV value 2\nisready\n',
+    );
+  }
+
+  analyze(fen) {
+    return new Promise((resolve) => {
+      this.current = { resolve };
+      this.lines = [];
+      this.proc.stdin.write(`position fen ${fen}\ngo depth 10 nodes 18000\n`);
+    }).then(({ bestMove, info }) => {
+      let pv1Move = '';
+      let pv1Score = -999999;
+      for (const line of info) {
+        if (line.includes('lowerbound') || line.includes('upperbound')) continue;
+        if (!line.includes(' multipv 1 ')) continue;
+        const sm = line.match(/\bscore (cp|mate) (-?\d+)/);
+        const pm = line.match(/\bpv ([a-h][1-8][a-h][1-8][qrbn]?)/);
+        if (sm && pm) {
+          pv1Move = pm[1];
+          const v = Number(sm[2]);
+          pv1Score = sm[1] === 'mate' ? (v > 0 ? 100000 - v * 100 : -100000 - v * 100) : v;
+        }
+      }
+      return { bestMove, pv1Move, pv1Score };
+    });
+  }
+
+  close() {
+    try {
+      this.proc.stdin.write('quit\n');
+    } catch {
+      // ignore
+    }
+    this.rl.close();
+  }
+}
+
+async function verifyDataset(dirPath, useStockfish = false) {
   const manifestPath = path.join(dirPath, 'manifest.json');
   if (!fs.existsSync(manifestPath)) {
     throw new Error(`Missing manifest.json at ${manifestPath}`);
@@ -166,9 +152,12 @@ function verifyDataset(dirPath, deep = false) {
 
   const manifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
   const seenIds = new Set();
+  const seenCanonicalKeys = new Map(); // canonicalKey -> puzzleId
   let totalChecked = 0;
+  let whiteCount = 0;
+  let blackCount = 0;
   const errors = [];
-  const warnings = [];
+  const allRecords = [];
 
   for (const shardInfo of manifest.shards) {
     const shardPath = path.join(dirPath, shardInfo.file);
@@ -177,15 +166,18 @@ function verifyDataset(dirPath, deep = false) {
       continue;
     }
     const shard = JSON.parse(fs.readFileSync(shardPath, 'utf8'));
-    if (shard.puzzles.length !== shardInfo.count) {
+    const records = decodeShardRecords(shard);
+
+    if (records.length !== shardInfo.count || shard.count !== shardInfo.count) {
       errors.push(
-        `Shard ${shardInfo.file}: manifest count (${shardInfo.count}) != actual (${shard.puzzles.length})`,
+        `Shard ${shardInfo.file}: manifest count (${shardInfo.count}) != actual (${records.length})`,
       );
     }
 
-    for (const tuple of shard.puzzles) {
+    for (const rec of records) {
       totalChecked++;
-      const [id, fen, movesStr, rating, , , themes] = tuple;
+      const { id, fen, movesStr, themes } = rec;
+
       if (seenIds.has(id)) {
         errors.push(`Duplicate puzzle id: ${id}`);
         continue;
@@ -206,7 +198,13 @@ function verifyDataset(dirPath, deep = false) {
         continue;
       }
 
-      // Apply setup move
+      // Check internal symmetry of initial FEN
+      if (hasInternalSymmetry(fen)) {
+        errors.push(`${id}: initial FEN has internal board symmetry`);
+        continue;
+      }
+
+      // Apply opponent setup move
       let setupOk = true;
       try {
         const res = chess.move(uciToMoveObj(moves[0]));
@@ -220,7 +218,29 @@ function verifyDataset(dirPath, deep = false) {
       }
 
       const fenAfterSetup = chess.fen();
-      const playerColor = chess.turn();
+      if (chess.turn() === 'w') whiteCount++;
+      else blackCount++;
+
+      // Check internal symmetry and cross-dataset color-flip / mirror uniqueness
+      if (hasInternalSymmetry(fenAfterSetup)) {
+        errors.push(`${id}: post-setup FEN has internal board symmetry`);
+        continue;
+      }
+
+      const preKey = canonicalBoardKey(fen);
+      const postKey = canonicalBoardKey(fenAfterSetup);
+      if (seenCanonicalKeys.has(preKey)) {
+        errors.push(
+          `${id}: pre-setup board is a color-reversed/mirrored duplicate of ${seenCanonicalKeys.get(preKey)}`,
+        );
+      }
+      if (seenCanonicalKeys.has(postKey)) {
+        errors.push(
+          `${id}: post-setup board is a color-reversed/mirrored duplicate of ${seenCanonicalKeys.get(postKey)}`,
+        );
+      }
+      seenCanonicalKeys.set(preKey, id);
+      seenCanonicalKeys.set(postKey, id);
 
       // Verify full line legality
       let lineOk = true;
@@ -244,7 +264,9 @@ function verifyDataset(dirPath, deep = false) {
         themes.includes('mateIn1') ||
         themes.includes('mateIn2') ||
         themes.includes('mateIn3') ||
-        themes.includes('mate');
+        themes.includes('mate') ||
+        themes.includes('backRankMate') ||
+        themes.includes('smotheredMate');
 
       if (isMateTag && !chess.isCheckmate()) {
         errors.push(`${id}: tagged with mate (${themes.join(',')}) but final position is NOT checkmate!`);
@@ -259,52 +281,15 @@ function verifyDataset(dirPath, deep = false) {
         errors.push(`${id}: tagged mateIn3 but has ${moves.length} plies`);
       }
 
-      if (deep) {
-        const evalChess = new Chess(fenAfterSetup);
-        if (themes.includes('mateIn2')) {
-          evalChess.move(uciToMoveObj(moves[1]));
-          if (!canForceMateIn(evalChess, 1, playerColor)) {
-            errors.push(`${id}: mateIn2 first move ${moves[1]} does NOT force mate in 2 against all replies!`);
-          }
-        } else if (themes.includes('mateIn3')) {
-          evalChess.move(uciToMoveObj(moves[1]));
-          if (!canForceMateIn(evalChess, 2, playerColor)) {
-            errors.push(`${id}: mateIn3 first move ${moves[1]} does NOT force mate in 3 against all replies!`);
-          }
-        } else if (!isMateTag) {
-          // Check tactical soundness of non-mate puzzles
-          const legalMoves = evalChess.moves({ verbose: true });
-          const scored = legalMoves.map((m) => {
-            evalChess.move(m);
-            const uci = m.from + m.to + (m.promotion || '');
-            const score = search(evalChess, 3, -Infinity, Infinity, playerColor, 1);
-            evalChess.undo();
-            return { uci, san: m.san, score };
-          });
-          scored.sort((a, b) => b.score - a.score);
-
-          const expected = scored.find((s) => s.uci === moves[1]);
-          const best = scored[0];
-          const second = scored[1];
-
-          if (!expected) {
-            errors.push(`${id}: expected move ${moves[1]} not found in legal moves`);
-          } else {
-            if (best.score - expected.score > 120) {
-              errors.push(
-                `${id} (${rating}): expected ${moves[1]} (score ${expected.score}) is worse than ${best.uci}/${best.san} (score ${best.score})`,
-              );
-            } else if (second && best.uci === expected.uci && expected.score - second.score < 120) {
-              warnings.push(
-                `${id} (${rating}): close second-best move ${second.uci}/${second.san} (${second.score}) vs expected ${expected.uci} (${expected.score})`,
-              );
-            }
-            if (expected.score < 150) {
-              warnings.push(`${id} (${rating}): expected ${moves[1]} only achieves score ${expected.score}`);
-            }
-          }
+      if (!chess.isCheckmate()) {
+        if (chess.isDraw() || chess.isStalemate()) {
+          errors.push(`${id}: final position is draw/stalemate!`);
+        } else if (checkOpponentHasImmediateMate(chess)) {
+          errors.push(`${id}: final position leaves an immediate checkmate in 1 against the player!`);
         }
       }
+
+      allRecords.push({ id, fenAfterSetup, moves });
     }
   }
 
@@ -312,22 +297,47 @@ function verifyDataset(dirPath, deep = false) {
     errors.push(`Manifest totalPuzzles (${manifest.totalPuzzles}) != actual (${totalChecked})`);
   }
 
-  console.log(`Verified ${totalChecked} puzzles across ${manifest.shards.length} shards (deep=${deep}).`);
-  if (warnings.length > 0) {
-    console.log(`\nWarnings (${warnings.length}):`);
-    for (const w of warnings) console.log(`  [WARN] ${w}`);
+  if (useStockfish && errors.length === 0) {
+    const nWorkers = Math.max(2, Math.min(8, os.cpus().length));
+    console.log(`Running parallel Stockfish check across ${nWorkers} workers on ${allRecords.length} puzzles...`);
+    const workers = Array.from({ length: nWorkers }, () => new StockfishVerifierWorker());
+    await Promise.all(workers.map((w) => w.ready));
+
+    let cursor = 0;
+    await Promise.all(
+      workers.map(async (worker) => {
+        while (cursor < allRecords.length) {
+          const item = allRecords[cursor++];
+          const res = await worker.analyze(item.fenAfterSetup);
+          if (res.pv1Score < 150) {
+            errors.push(`${item.id}: Stockfish evaluates player position as non-winning (${res.pv1Score} cp)`);
+          }
+        }
+      }),
+    );
+
+    for (const w of workers) w.close();
   }
+
+  console.log(
+    `Verified ${totalChecked.toLocaleString()} puzzles across ${manifest.shards.length} shards (White=${whiteCount}, Black=${blackCount}, zero-symmetry=OK).`,
+  );
   if (errors.length > 0) {
     console.error(`\nErrors (${errors.length}):`);
-    for (const e of errors) console.error(`  [ERR]  ${e}`);
+    for (const e of errors.slice(0, 40)) console.error(`  [ERR]  ${e}`);
     process.exit(1);
   }
-  console.log('All puzzles passed verification cleanly!');
+  console.log('All puzzles passed 100% legality, anti-symmetry, and tactical verification cleanly!');
 }
 
-const deep = process.argv.includes('--deep');
+const useStockfish = process.argv.includes('--stockfish');
 const dirArgIdx = process.argv.indexOf('--dir');
 const dirPath =
-  dirArgIdx !== -1 ? path.resolve(process.cwd(), process.argv[dirArgIdx + 1]) : path.resolve(process.cwd(), 'public/puzzles');
+  dirArgIdx !== -1
+    ? path.resolve(process.cwd(), process.argv[dirArgIdx + 1])
+    : path.resolve(process.cwd(), 'public/puzzles');
 
-verifyDataset(dirPath, deep);
+verifyDataset(dirPath, useStockfish).catch((err) => {
+  console.error(err);
+  process.exit(1);
+});

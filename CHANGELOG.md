@@ -4,6 +4,25 @@ All notable changes to **baraka.chess** (Web & Android) are documented in this f
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [1.2.0] - 2026-12-31
+
+### Added
+- **12,201 Stockfish-19-Verified Real-Game Puzzles (100× Dataset Expansion):**
+  - Replaced the 120 synthetic starter puzzles with **12,201** real human-game puzzles curated from the **Lichess Open Puzzle Database (CC0)** across all 8 rating bands (`613`–`2661` Elo) and 25 tactical motifs (including new dedicated **Underpromotion** filtering).
+  - Independently verified 100% of puzzles with **Stockfish 19 NNUE (`MultiPV=2`)** so every user move is strictly the unique best move, every opponent response is optimal resistance, and post-solution positions are decisively safe with zero counter-checkmates.
+  - Enforced strict **4-way board anti-symmetry deduplication** (`scripts/symmetry.mjs`) eliminating all White/Black color-reversed duplicates, horizontally mirrored duplicates, self-symmetric positions, and same-game duplicates.
+- **Compact v2 Dictionary-Packed Shard Format (`public/puzzles/` & `assets/puzzles/`):**
+  - Packed all 12,201 puzzles across 16 shards into a compact dictionary-indexed format (~84 KB raw per shard, **~680 KB compressed total** across the entire 12,201-puzzle bundle).
+- **Alternate Forced Mate-in-2 Validation & Richer Gameplay UX (Web & Android):**
+  - Added exact forced Mate-in-2 continuation proving alongside alternate Mate-in-1 acceptance, dynamically generating stubborn defender replies when an alternate forced mate in 2 is played.
+  - Added visible wrong-move board preview before snap-back on Web (matching Android), authentic full-move SAN numbering, one-tap **Resume** when scrubbing move history, promotion piece hints, and natural White/Black side alternation.
+
+### Performance
+- **Low-End Android & Mobile Web Optimizations:**
+  - Offloaded shard JSON decoding & hydration to a background Dart `Isolate` (`Isolate.run`) with interned motif strings so loading shards never drops UI frames.
+  - Added single-shard weighted lazy loading for theme filters (decoding 1 shard on demand instead of all 16) and bounded LRU shard caches (max 4 shards in RAM on Android, 6 on Web).
+  - Pre-cached `ThemeData` and scoped `MaterialApp` theme listening via `ValueNotifier<ThemeMode>`, isolated the live chessboard inside `RepaintBoundary` without heavy blurred shadows, and pre-synthesized cached 16-bit PCM waveforms in Kotlin `MainActivity.kt`.
+
 ## [1.1.0] - 2026-12-18
 
 ### Added
@@ -38,5 +57,6 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - 120 verified starter puzzles across 8 rating-band shards (`public/puzzles/` & bundled Android `assets/puzzles/`).
   - Streaming Lichess `.csv` / `.csv.zst` sharder (`scripts/build-puzzles.mjs`) and chess rules verifier (`scripts/verify-dataset.mjs`).
 
+[1.2.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.2.0
 [1.1.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.1.0
 [1.0.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.0.0

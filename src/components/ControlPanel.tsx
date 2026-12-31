@@ -67,6 +67,7 @@ export function ControlPanel({
   matchingCount,
   puzzle,
   timeline,
+  currentPly,
   viewPly,
   maxReplayPly,
   status,
@@ -94,10 +95,25 @@ export function ControlPanel({
   const [copiedFen, setCopiedFen] = useState(false);
 
   const isCompleted = status === 'solved' || status === 'revealed';
+  const isViewingHistory = status === 'solving' && viewPly < currentPly;
   const totalPlayerMoves = puzzle ? Math.floor(puzzle.moves.length / 2) : 0;
   const objective = puzzle
     ? getObjectiveText(puzzle.themes, progress.settings.showObjectiveHint)
     : '';
+
+  const baseFenParts = puzzle ? puzzle.fen.split(' ') : [];
+  const initialTurnIsWhite = baseFenParts[1] !== 'b';
+  const initialFullMove = Math.max(1, Number.parseInt(baseFenParts[5] || '1', 10) || 1);
+  const formatPlyLabel = (node: PlyNode): string => {
+    const plyIdx = node.ply - 1; // 0-based move index from puzzle.fen
+    const startHalfMove = (initialFullMove - 1) * 2 + (initialTurnIsWhite ? 0 : 1);
+    const curHalfMove = startHalfMove + plyIdx;
+    const moveNum = Math.floor(curHalfMove / 2) + 1;
+    const isWhiteMove = curHalfMove % 2 === 0;
+    if (isWhiteMove) return `${moveNum}. ${node.san ?? ''}`;
+    if (node.ply === 1) return `${moveNum}… ${node.san ?? ''}`;
+    return node.san ?? '';
+  };
 
   const visibleTimeline = timeline.slice(1, maxReplayPly + 1);
   const recentHistory = progress.ratingHistory.slice(-10);
@@ -135,7 +151,7 @@ export function ControlPanel({
             </div>
             <p className="text-[11px] text-[#52605A] dark:text-[#BECABE] tabular-nums mt-0.5">
               Rating {filter.minRating}–{filter.maxRating}
-              {matchingCount !== null && ` · ${matchingCount} matching`} · Unrated
+              {matchingCount !== null && ` · ${matchingCount.toLocaleString()} matching`} · Unrated
             </p>
           </div>
           <button
@@ -346,6 +362,15 @@ export function ControlPanel({
             </div>
           ) : (
             <div className="flex items-center gap-0.5">
+              {isViewingHistory && (
+                <button
+                  type="button"
+                  onClick={() => onGoToPly(currentPly)}
+                  className="mr-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#236349] dark:bg-[#AAD4AD] text-white dark:text-[#151C18] hover:opacity-90 transition-opacity"
+                >
+                  Resume →
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => onGoToPly(0)}
@@ -394,14 +419,24 @@ export function ControlPanel({
                 Play moves on the board to test alternate lines…
               </span>
             ) : (
-              analysisMoves.map((m, idx) => (
-                <span
-                  key={`${idx}-${m.san}`}
-                  className="px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-[#EDF3E8] dark:bg-[#26362A] text-[#236349] dark:text-[#EEF3E9]"
-                >
-                  {idx + 1}. {m.san}
-                </span>
-              ))
+              analysisMoves.map((m, idx) => {
+                const showBlackEllipsis =
+                  m.color === 'b' && (idx === 0 || analysisMoves[idx - 1].color !== 'w');
+                const label =
+                  m.color === 'w'
+                    ? `${m.moveNumber}. ${m.san}`
+                    : showBlackEllipsis
+                      ? `${m.moveNumber}… ${m.san}`
+                      : m.san;
+                return (
+                  <span
+                    key={`${idx}-${m.san}`}
+                    className="px-2 py-0.5 rounded-md text-xs font-mono font-medium bg-[#EDF3E8] dark:bg-[#26362A] text-[#236349] dark:text-[#EEF3E9]"
+                  >
+                    {label}
+                  </span>
+                );
+              })
             )
           ) : visibleTimeline.length === 0 ? (
             <span className="text-xs text-[#52605A] dark:text-[#BECABE] py-1">
@@ -427,7 +462,7 @@ export function ControlPanel({
                           : 'bg-[#EDF3E8] dark:bg-[#202B23] text-[#202B27] dark:text-[#EEF3E9] hover:bg-[#EDF3E8] dark:hover:bg-[#26362A]'
                   }`}
                 >
-                  {isSetup ? `…${node.san}` : node.san}
+                  {formatPlyLabel(node)}
                 </button>
               );
             })
