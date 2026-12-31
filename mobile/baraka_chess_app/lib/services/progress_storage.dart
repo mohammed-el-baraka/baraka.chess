@@ -4,8 +4,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../models/puzzle.dart';
 import 'rating_service.dart';
 
-const String kProgressStorageKey = 'baraka_chess_progress_v2';
-const String _legacyProgressStorageKey = 'baraka_chess_progress_v1';
+const String kProgressStorageKey = 'barkok_chess_progress_v1';
+const List<String> _legacyProgressStorageKeys = [
+  'baraka_chess_progress_v2',
+  'baraka_chess_progress_v1',
+];
 const int _maxHistoryEntries = 120;
 
 class WeakThemeSummary {
@@ -38,15 +41,17 @@ class ProgressStorage {
         final result = validateImportedProgressJson(raw);
         return result.progress ?? const UserProgress();
       }
-      final legacy = prefs.getString(_legacyProgressStorageKey);
-      if (legacy != null && legacy.isNotEmpty) {
-        final result = validateImportedProgressJson(legacy);
-        if (result.progress != null) {
-          return result.progress!.copyWith(
-            settings: result.progress!.settings.copyWith(
-              boardTheme: BoardThemeId.forest,
-            ),
-          );
+      for (final key in _legacyProgressStorageKeys) {
+        final legacy = prefs.getString(key);
+        if (legacy != null && legacy.isNotEmpty) {
+          final result = validateImportedProgressJson(legacy);
+          if (result.progress != null) {
+            return result.progress!.copyWith(
+              settings: result.progress!.settings.copyWith(
+                boardTheme: BoardThemeId.forest,
+              ),
+            );
+          }
         }
       }
       return const UserProgress();
@@ -201,7 +206,7 @@ List<WeakThemeSummary> getWeakestThemes(UserProgress progress,
 String exportProgressJson(UserProgress progress) {
   const encoder = JsonEncoder.withIndent('  ');
   return encoder.convert({
-    'app': 'baraka.chess',
+    'app': 'barkok.chess',
     'exportedAt': DateTime.now().toUtc().toIso8601String(),
     'progress': progress.toJson(),
   });

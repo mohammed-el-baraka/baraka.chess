@@ -1,49 +1,51 @@
 <div align="center">
 
-<img src="public/icon-512.png" width="136" alt="baraka.chess icon" />
+<img src="public/icon-512.png" width="136" alt="Barkok Chess icon" />
 
-# baraka.chess
+# Barkok Chess
 
-### **Sharper calculation. Zero noise. Everywhere you play.**
+### **12,201 Stockfish-Verified Tactics. Coach Barkok Inside Every Puzzle.**
 
-*An offline-first Chess Tactics & Puzzle Trainer crafted for desktop web and native Android — built with a signature Forest Green & Warm Ivory aesthetic, zero ads, and zero backend overhead.*
+*An offline-first Chess Tactics & Coaching App for Web and native Android — featuring Coach Barkok step-by-step tactical explanations in **English, French, and Arabic (RTL)**, Forest Green & Warm Ivory aesthetics, and compact ~680 KB offline shards.*
 
 <br />
 
-[![Play Web App](https://img.shields.io/badge/▶_Play_Live_Web_App-236349?style=for-the-badge&logo=googlechrome&logoColor=FAFAF7)](https://mohammed-el-baraka.github.io/baraka.chess/)
+[![Play Web App](https://img.shields.io/badge/▶_Play_Live_Web_App-236349?style=for-the-badge&logo=googlechrome&logoColor=FAFAF7)](https://mohammed-el-baraka.github.io/barkok-chess/)
 &nbsp;
-[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-151C18?style=for-the-badge&logo=android&logoColor=AAD4AD)](https://github.com/mohammed-el-baraka/baraka.chess/releases/latest)
+[![Download Android APK](https://img.shields.io/badge/Download_Android_APK-151C18?style=for-the-badge&logo=android&logoColor=AAD4AD)](https://github.com/mohammed-el-baraka/barkok-chess/releases/latest)
 &nbsp;
-[![Release Notes](https://img.shields.io/badge/Changelog-95692D?style=for-the-badge&logo=github&logoColor=FAFAF7)](CHANGELOG.md)
+[![Play Store Guide](https://img.shields.io/badge/Play_Store_%26_AdMob_Guide-95692D?style=for-the-badge&logo=googleplay&logoColor=FAFAF7)](PLAY_STORE_AND_MONETIZATION_GUIDE.md)
 
 <br />
 
 ![Web](https://img.shields.io/badge/Web-React_%2B_TypeScript-236349?style=flat-square)
 ![Android](https://img.shields.io/badge/Android-Flutter_%2B_Kotlin-4B8062?style=flat-square)
 ![Offline First](https://img.shields.io/badge/Offline--First-100%25_Client--Side-184D38?style=flat-square)
-![No Ads](https://img.shields.io/badge/Zero_Ads_%C2%B7_Zero_Tracking-202B27?style=flat-square)
+![Languages](https://img.shields.io/badge/EN_%C2%B7_FR_%C2%B7_AR_(RTL)-202B27?style=flat-square)
 
 </div>
 
 ---
 
-## Why `baraka.chess`?
+## Why **Barkok Chess**?
 
-Most chess puzzle platforms lock daily puzzles behind paywalls, flood the screen with pop-ups, or break down the moment you lose signal on a train or flight.
+Most chess puzzle platforms just flash *"Wrong"* without explaining why, repeat mirror-flipped positions, lock daily training behind expensive paywalls, or break down the moment you lose signal on a train or flight.
 
-**`baraka.chess`** strips everything back to pure tactical flow:
+**Barkok Chess** combines pure offline tactical flow with an inside-puzzle tactical coach:
 
-- **A Focused Tactics Lobby** — Track your live Elo rank (*Apprentice* → *Grandmaster Eye*), daily solving goal, active streak, and weakest tactical motifs from one clean home screen.
+- **Coach Barkok Inside Every Puzzle** — An emerald robot-creature coach gives tactical radar clues before you move, piece-aware teaching hints explaining *why* a move works, real-time blunder diagnosis (spotting mate-in-1 blunders, hung pieces, and wrong promotions), and a concise **Tactical Takeaway** after every puzzle.
+- **English, French & Arabic (RTL)** — Idiomatic chess terminology and coaching across **English**, **Français**, and **العربية** (full RTL layout with LTR-protected SAN chess notation).
+- **A Focused Tactics Lobby** — Track your live Elo rank (*Apprentice* → *Grandmaster Eye*), daily 3-puzzle habit goal (with Duolingo-style persistent Android reminders), active streak, and weakest tactical motifs from one clean home screen.
 - **Three Purpose-Built Arenas** — Climb in **Rated Adaptive**, isolate any of **25 tactical motifs** (Forks, Pins, Sacrifices, Smothered Mates, Endgames, Underpromotions) in the **Theme & Rating Lab**, or turn missed positions into muscle memory inside **Mistake Review**.
 - **12,201 Stockfish-19-Verified Real-Game Puzzles** — Curated from high-popularity human games in the Lichess Open Database (CC0), independently verified with **Stockfish 19 NNUE (`MultiPV=2`)** for strict single-solution uniqueness and post-line safety, deduplicated across all 4 board symmetries (zero White/Black color-reversed clones), and packed into **~680 KB** of compact v2 shards.
-- **Built for Touch & Flow** — A Chess.com-inspired locked mobile viewport keeps piece drags crisp and completely immune to accidental page scrolling, paired with instant tap-to-move, 2-step progressive hints, full solution replay (`|< < > >|`), and a free **Analysis Sandbox**.
-- **Private & Portable** — No sign-up walls, no cloud lock-in, no ads. Your rating history, streak, and theme accuracy stay privately on your device and move cleanly between web and Android via one-click JSON backup.
+- **Visual Board & Live Chess Piece Previews** — Customize 6 calm board palettes (*Forest*, *Walnut*, *Slate*, *Amethyst*, *Marble*, *Obsidian*) and up to 6 live chess piece sets rendered directly on board squares, plus solution replay (`|< < > >|`) and a free **Analysis Sandbox**.
+- **Private & Portable** — No sign-up walls or cloud lock-in. Your rating history, streak, and theme accuracy stay privately on your device and move cleanly between web and Android via one-click JSON backup.
 
 ---
 
 ## How I Built It
 
-Instead of building a heavy server-rendered app with recurring hosting bills, I engineered **`baraka.chess`** around a **zero-backend, dual-platform architecture** where the web app and native Android app share one unified tactical brain.
+Instead of building a heavy server-rendered app with recurring hosting bills, I engineered **Barkok Chess** around a **zero-backend, dual-platform architecture** where the web app and native Android app share one unified tactical brain.
 
 ```mermaid
 flowchart LR
@@ -61,9 +63,9 @@ A raw chess puzzle database can easily exceed hundreds of megabytes — far too 
 ### 2. True Cross-Platform Parity (Web + Native Android)
 Rather than wrapping a website in a sluggish WebView, I built two native experiences that speak the exact same language:
 - **Web (`GitHub Pages`):** React, TypeScript, Tailwind CSS, `chess.js`, and `@lichess-org/chessground` with automatic CI/CD deployment.
-- **Android (`com.barakachess.app`):** Native Flutter (Material Design 3, `targetSdk 36`) paired with Kotlin, `dartchess`, and `chessground`.
+- **Android (`com.barkokchess.app`):** Native Flutter (Material Design 3, `targetSdk 36`) paired with Kotlin (`AlarmManager` daily notifications + `AudioTrack` PCM synthesis), `dartchess`, `chessground`, and gentle 3-distinct-mistake AdMob support.
 
-Both clients run identical **Glicko-inspired Elo math**, automatic opponent setup moves, **alternate forced-checkmate acceptance** (if you find a different Mate in 1, you earn full credit), and exact pawn **underpromotion validation**.
+Both clients run identical **Glicko-inspired Elo math**, automatic opponent setup moves, **alternate forced-checkmate acceptance** (Mate in 1 and Mate in 2), **Coach Barkok blunder diagnosis**, and exact pawn **underpromotion validation**.
 
 ### 3. Real-Time Synthesized Soundscapes (Zero Audio Bloat)
 Instead of bundling megabytes of MP3 sound packs, every move, capture, check, blunder, and victory chord is synthesized mathematically in real time:
@@ -99,7 +101,7 @@ Designed around deep botanical greens, warm paper tones, and muted brass accents
 
 ### Ready to sharpen your vision?
 
-[**Play on the Web →**](https://mohammed-el-baraka.github.io/baraka.chess/) &nbsp;·&nbsp; [**Download Android APK →**](https://github.com/mohammed-el-baraka/baraka.chess/releases/latest) &nbsp;·&nbsp; [**View Changelog →**](CHANGELOG.md)
+[**Play on the Web →**](https://mohammed-el-baraka.github.io/barkok-chess/) &nbsp;·&nbsp; [**Download Android APK →**](https://github.com/mohammed-el-baraka/barkok-chess/releases/latest) &nbsp;·&nbsp; [**Play Store Launch Guide →**](PLAY_STORE_AND_MONETIZATION_GUIDE.md) &nbsp;·&nbsp; [**View Changelog →**](CHANGELOG.md)
 
 <br />
 

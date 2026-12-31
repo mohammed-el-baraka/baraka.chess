@@ -1,3 +1,5 @@
+import { getLocalizedMotif, type AppLanguage } from '../lib/i18n';
+
 export type ThemeCategory = 'Checkmates' | 'Tactical Motifs' | 'Advanced Tactics' | 'Game Phase';
 
 export interface ThemeMeta {
@@ -44,17 +46,22 @@ export const THEME_CATALOG: ThemeMeta[] = [
 
 const THEME_MAP = new Map<string, ThemeMeta>(THEME_CATALOG.map((t) => [t.id, t]));
 
-export function getThemeLabel(themeId: string): string {
+export function getThemeLabel(themeId: string, lang: AppLanguage = 'en'): string {
+  if (lang !== 'en') {
+    return getLocalizedMotif(themeId, lang).label;
+  }
   const found = THEME_MAP.get(themeId);
   if (found) return found.label;
-  // Convert camelCase Lichess theme ids gracefully
   return themeId
     .replace(/([a-z])([A-Z])/g, '$1 $2')
     .replace(/([a-zA-Z])(\d)/g, '$1 $2')
     .replace(/^./, (s) => s.toUpperCase());
 }
 
-export function getThemeDescription(themeId: string): string {
+export function getThemeDescription(themeId: string, lang: AppLanguage = 'en'): string {
+  if (lang !== 'en') {
+    return getLocalizedMotif(themeId, lang).shortDesc;
+  }
   return THEME_MAP.get(themeId)?.shortDesc ?? 'Tactical chess motif';
 }
 
@@ -62,12 +69,47 @@ export function formatOpeningTag(tag: string): string {
   return tag.replace(/_/g, ' ').replace(/-/g, '–');
 }
 
-export function getObjectiveText(themes: string[], showHint: boolean): string {
-  if (!showHint) return 'Find the best move';
-  if (themes.includes('mateIn1')) return 'Checkmate in 1';
-  if (themes.includes('mateIn2')) return 'Checkmate in 2';
-  if (themes.includes('mateIn3')) return 'Checkmate in 3';
-  if (themes.includes('mate')) return 'Find checkmate';
-  if (themes.includes('promotion')) return 'Find the best move (promotion tactic)';
-  return 'Find the best move';
+export function getObjectiveText(
+  themes: string[],
+  showHint: boolean,
+  lang: AppLanguage = 'en',
+): string {
+  if (!showHint) {
+    return lang === 'ar'
+      ? 'اعثر على النقلة الأفضل'
+      : lang === 'fr'
+        ? 'Trouvez le meilleur coup'
+        : 'Find the best move';
+  }
+  if (themes.includes('mateIn1')) {
+    return lang === 'ar' ? 'كش مات في نقلة' : lang === 'fr' ? 'Mat en 1' : 'Checkmate in 1';
+  }
+  if (themes.includes('mateIn2')) {
+    return lang === 'ar' ? 'كش مات في نقلتين' : lang === 'fr' ? 'Mat en 2' : 'Checkmate in 2';
+  }
+  if (themes.includes('mateIn3')) {
+    return lang === 'ar' ? 'كش مات في 3 نقلات' : lang === 'fr' ? 'Mat en 3' : 'Checkmate in 3';
+  }
+  if (themes.includes('mate')) {
+    return lang === 'ar' ? 'اعثر على الكش مات' : lang === 'fr' ? 'Trouvez le mat' : 'Find checkmate';
+  }
+  if (themes.includes('underPromotion')) {
+    return lang === 'ar'
+      ? 'النقلة الأفضل (تكتيك ترقية فرعية)'
+      : lang === 'fr'
+        ? 'Meilleur coup (sous-promotion)'
+        : 'Find the best move (underpromotion)';
+  }
+  if (themes.includes('promotion')) {
+    return lang === 'ar'
+      ? 'النقلة الأفضل (تكتيك ترقية)'
+      : lang === 'fr'
+        ? 'Meilleur coup (promotion)'
+        : 'Find the best move (promotion tactic)';
+  }
+  return lang === 'ar'
+    ? 'اعثر على النقلة الأفضل'
+    : lang === 'fr'
+      ? 'Trouvez le meilleur coup'
+      : 'Find the best move';
 }

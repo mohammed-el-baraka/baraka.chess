@@ -18,6 +18,11 @@ import {
   validateImportedProgress,
 } from '../storage';
 import { PuzzleRepository, decodeShardPayload } from '../puzzleLoader';
+import {
+  buildPostPuzzleLesson,
+  buildStage1CoachHint,
+  diagnoseWrongMove,
+} from '../barkokCoach';
 import type { Puzzle, PuzzleManifest, ShardFile } from '../../types/puzzle';
 // @ts-expect-error ESM script module imported for symmetry invariant verification
 import { canonicalBoardKey, hasInternalSymmetry } from '../../../scripts/symmetry.mjs';
@@ -187,7 +192,7 @@ describe('storage & mistake queue', () => {
 
     const exported = exportProgressJson(next);
     const parsedExport = JSON.parse(exported);
-    expect(parsedExport.app).toBe('baraka.chess');
+    expect(parsedExport.app).toBe('barkok.chess');
     const imported = validateImportedProgress(parsedExport);
     expect(imported.ok).toBe(true);
     if (imported.ok) {
@@ -199,6 +204,28 @@ describe('storage & mistake queue', () => {
 
     const bad = validateImportedProgress('not-an-object');
     expect(bad.ok).toBe(false);
+  });
+  it('teaches tactics and diagnoses wrong moves across English, French, and Arabic', () => {
+    const timeline = computeSolutionTimeline(SAMPLE_MATE_IN_2);
+    const hintFr = buildStage1CoachHint(timeline[1].fen, 'b3b8', SAMPLE_MATE_IN_2.themes, 'fr');
+    expect(hintFr.title).toContain('Dame');
+    expect(hintFr.title).toContain('B3');
+
+    const lessonAr = buildPostPuzzleLesson(SAMPLE_MATE_IN_2, timeline, 'ar');
+    expect(lessonAr.headline).toContain('برقوق');
+    expect(lessonAr.takeaway.length).toBeGreaterThan(15);
+
+    // Wrong underpromotion piece diagnosis
+    const underTimeline = computeSolutionTimeline(SAMPLE_UNDERPROMOTION);
+    const promoDiag = diagnoseWrongMove(
+      underTimeline[1].fen,
+      '6k1/5ppp/3q4/8/8/8/5PPP/6K1 b - - 0 1',
+      'e7e8q',
+      'e7e8n',
+      SAMPLE_UNDERPROMOTION.themes,
+      'en',
+    );
+    expect(promoDiag.toLowerCase()).toContain('knight');
   });
 });
 

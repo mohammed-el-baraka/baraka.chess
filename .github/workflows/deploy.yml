@@ -1,4 +1,4 @@
-name: Deploy baraka.chess to GitHub Pages
+name: Deploy Barkok Chess to GitHub Pages
 
 on:
   push:
@@ -47,7 +47,7 @@ jobs:
             echo "base=/${REPO_NAME}/" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Build static bundle (baraka.chess)
+      - name: Build static bundle (Barkok Chess)
         env:
           VITE_BASE_PATH: ${{ steps.base-path.outputs.base }}
           # Optional: set repository variable VITE_PUZZLE_DATA_URL to load shards from a CDN/Release

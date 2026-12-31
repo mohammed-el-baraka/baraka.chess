@@ -7,21 +7,24 @@ import type {
   UserProgress,
   UserSettings,
 } from '../types/puzzle';
+import { detectDefaultLanguage, type AppLanguage } from './i18n';
 import { calculateRatingUpdate } from './rating';
 
-export const STORAGE_KEY = 'baraka_chess_progress_v3';
+export const STORAGE_KEY = 'barkok_chess_progress_v1';
 const LEGACY_KEYS = [
+  'baraka_chess_progress_v3',
   'baraka_chess_progress_v2',
   'baraka_chess_progress_v1',
   'chessy_user_progress_v1',
 ];
-const CURRENT_VERSION = 3;
+const CURRENT_VERSION = 4;
 const MAX_HISTORY_ENTRIES = 120;
 
 export const DEFAULT_SETTINGS: UserSettings = {
   themeMode: 'dark',
   boardTheme: 'forest',
   pieceTheme: 'cburnett',
+  language: detectDefaultLanguage(),
   soundEnabled: true,
   autoAdvance: false,
   showObjectiveHint: true,
@@ -206,7 +209,7 @@ export function getWeakestThemes(
 export function exportProgressJson(progress: UserProgress): string {
   return JSON.stringify(
     {
-      app: 'baraka.chess',
+      app: 'barkok.chess',
       exportedAt: new Date().toISOString(),
       progress,
     },
@@ -223,8 +226,9 @@ const VALID_BOARD_THEMES = new Set<BoardThemeId>([
   'marble',
   'obsidian',
 ]);
-const VALID_PIECE_THEMES = new Set<PieceThemeId>(['cburnett', 'contrast', 'warm']);
+const VALID_PIECE_THEMES = new Set<PieceThemeId>(['cburnett', 'contrast', 'warm', 'emerald']);
 const VALID_THEME_MODES = new Set<AppThemeMode>(['dark', 'light']);
+const VALID_LANGUAGES = new Set<AppLanguage>(['en', 'fr', 'ar']);
 
 export function validateImportedProgress(
   raw: unknown,
@@ -266,6 +270,9 @@ export function validateImportedProgress(
     pieceTheme: VALID_PIECE_THEMES.has(rawSettings.pieceTheme as PieceThemeId)
       ? (rawSettings.pieceTheme as PieceThemeId)
       : base.settings.pieceTheme,
+    language: VALID_LANGUAGES.has(rawSettings.language as AppLanguage)
+      ? (rawSettings.language as AppLanguage)
+      : base.settings.language,
     soundEnabled:
       typeof rawSettings.soundEnabled === 'boolean'
         ? rawSettings.soundEnabled

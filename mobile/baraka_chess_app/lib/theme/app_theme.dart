@@ -340,7 +340,13 @@ PieceAssets pieceAssetsForId(PieceThemeId id) {
       return PieceSet.cburnettAssets;
     case PieceThemeId.merida:
       return PieceSet.meridaAssets;
+    case PieceThemeId.staunty:
+      return PieceSet.stauntyAssets;
+    case PieceThemeId.maestro:
+      return PieceSet.maestroAssets;
     case PieceThemeId.alpha:
       return PieceSet.alphaAssets;
+    case PieceThemeId.horsey:
+      return PieceSet.horseyAssets;
   }
 }

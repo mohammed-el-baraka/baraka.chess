@@ -1,3 +1,5 @@
+import type { AppLanguage } from '../lib/i18n';
+
 export type SideColor = 'white' | 'black';
 
 export interface Puzzle {
@@ -82,13 +84,14 @@ export interface FilterOptions {
 }
 
 export type BoardThemeId = 'forest' | 'walnut' | 'slate' | 'amethyst' | 'marble' | 'obsidian';
-export type PieceThemeId = 'cburnett' | 'contrast' | 'warm';
+export type PieceThemeId = 'cburnett' | 'contrast' | 'warm' | 'emerald';
 export type AppThemeMode = 'dark' | 'light';
 
 export interface UserSettings {
   themeMode: AppThemeMode;
   boardTheme: BoardThemeId;
   pieceTheme: PieceThemeId;
+  language: AppLanguage;
   soundEnabled: boolean;
   autoAdvance: boolean;
   showObjectiveHint: boolean;

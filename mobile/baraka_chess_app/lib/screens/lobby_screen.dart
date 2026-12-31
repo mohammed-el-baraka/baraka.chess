@@ -1,20 +1,22 @@
+import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
-import '../data/theme_catalog.dart';
+import '../l10n/app_strings.dart';
 import '../models/puzzle.dart';
 import '../state/puzzle_controller.dart';
 import '../theme/app_theme.dart';
+import '../widgets/barkok_mascot.dart';
 import '../widgets/brand_logo.dart';
 import 'sheets.dart';
 import 'trainer_screen.dart';
 
 class _RankInfo {
   const _RankInfo({
-    required this.title,
+    required this.tierIndex,
     required this.nextMilestone,
     required this.progress,
   });
 
-  final String title;
+  final int tierIndex;
   final int nextMilestone;
   final double progress;
 }
@@ -22,45 +24,35 @@ class _RankInfo {
 class _QuickDrill {
   const _QuickDrill({
     required this.id,
-    required this.tag,
     required this.icon,
   });
 
   final String id;
-  final String tag;
   final IconData icon;
 }
 
 const _quickDrills = <_QuickDrill>[
-  _QuickDrill(id: 'mateIn1', tag: 'Fast Finish', icon: Icons.bolt_rounded),
-  _QuickDrill(id: 'mateIn2', tag: 'Checkmate', icon: Icons.workspace_premium_rounded),
-  _QuickDrill(id: 'fork', tag: 'Double Attack', icon: Icons.call_split_rounded),
-  _QuickDrill(id: 'pin', tag: 'Tactical Bind', icon: Icons.push_pin_rounded),
-  _QuickDrill(id: 'sacrifice', tag: 'Brilliancy', icon: Icons.local_fire_department_rounded),
-  _QuickDrill(id: 'backRankMate', tag: 'King Trap', icon: Icons.shield_outlined),
-  _QuickDrill(id: 'skewer', tag: 'Line Tactic', icon: Icons.trending_flat_rounded),
-  _QuickDrill(id: 'endgame', tag: 'Precision', icon: Icons.flag_rounded),
+  _QuickDrill(id: 'mateIn1', icon: Icons.bolt_rounded),
+  _QuickDrill(id: 'mateIn2', icon: Icons.workspace_premium_rounded),
+  _QuickDrill(id: 'fork', icon: Icons.call_split_rounded),
+  _QuickDrill(id: 'pin', icon: Icons.push_pin_rounded),
+  _QuickDrill(id: 'sacrifice', icon: Icons.local_fire_department_rounded),
+  _QuickDrill(id: 'backRankMate', icon: Icons.shield_outlined),
+  _QuickDrill(id: 'underPromotion', icon: Icons.auto_awesome_rounded),
+  _QuickDrill(id: 'endgame', icon: Icons.flag_rounded),
 ];
 
 _RankInfo _rankForRating(int rating) {
-  const tiers = [
-    (1000, 'Apprentice'),
-    (1200, 'Club Challenger'),
-    (1400, 'Tactical Striker'),
-    (1600, 'Sharp Tactician'),
-    (1800, 'Candidate Master'),
-    (2000, 'Master Vision'),
-    (2400, 'Grandmaster Eye'),
-  ];
-  for (var i = 0; i < tiers.length; i++) {
-    final (cap, title) = tiers[i];
+  const caps = [1000, 1200, 1400, 1600, 1800, 2000, 2400];
+  for (var i = 0; i < caps.length; i++) {
+    final cap = caps[i];
     if (rating < cap) {
-      final floor = i == 0 ? 600 : tiers[i - 1].$1;
+      final floor = i == 0 ? 600 : caps[i - 1];
       final pct = ((rating - floor) / (cap - floor)).clamp(0.05, 1.0);
-      return _RankInfo(title: title, nextMilestone: cap, progress: pct);
+      return _RankInfo(tierIndex: i, nextMilestone: cap, progress: pct);
     }
   }
-  return const _RankInfo(title: 'Grandmaster Eye', nextMilestone: 2600, progress: 1.0);
+  return const _RankInfo(tierIndex: 6, nextMilestone: 2600, progress: 1.0);
 }
 
 String _formatCount(int n) {
@@ -73,19 +65,15 @@ String _formatCount(int n) {
   return buf.toString();
 }
 
-int _solvedToday(UserProgress progress) {
-  final now = DateTime.now();
-  final cutoff = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
-  return progress.solvedIds.values.where((r) => r.solvedAt >= cutoff).length;
-}
-
 ({String id, int accuracy})? _weakestTheme(UserProgress progress) {
   ({String id, int accuracy, int total})? best;
   for (final entry in progress.themeStats.entries) {
     final total = entry.value.solved + entry.value.failed;
     if (total < 2) continue;
     final acc = ((entry.value.solved / total) * 100).round();
-    if (best == null || acc < best.accuracy || (acc == best.accuracy && total > best.total)) {
+    if (best == null ||
+        acc < best.accuracy ||
+        (acc == best.accuracy && total > best.total)) {
       best = (id: entry.key, accuracy: acc, total: total);
     }
   }
@@ -121,6 +109,12 @@ class LobbyScreen extends StatelessWidget {
     );
   }
 
+  void _cycleLanguage() {
+    const langs = AppLanguage.values;
+    final nextIdx = (langs.indexOf(controller.language) + 1) % langs.length;
+    controller.setLanguage(langs[nextIdx]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
@@ -128,15 +122,18 @@ class LobbyScreen extends StatelessWidget {
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
         final isDark = Theme.of(context).brightness == Brightness.dark;
+        final s = controller.strings;
         final progress = controller.progress;
         final settings = progress.settings;
         final palette = paletteForId(settings.boardTheme);
+        final pieceAssets = pieceAssetsForId(settings.pieceTheme);
         final rank = _rankForRating(progress.rating);
         final attempts = progress.totalSolved + progress.totalFailed;
-        final accuracy =
-            attempts > 0 ? ((progress.totalSolved / attempts) * 100).round() : null;
-        final solvedToday = _solvedToday(progress);
-        const dailyGoal = 10;
+        final accuracy = attempts > 0
+            ? ((progress.totalSolved / attempts) * 100).round()
+            : null;
+        final solvedToday = controller.solvedTodayCount;
+        const dailyGoal = 3;
         final mistakeCount = progress.mistakeQueue.length;
         final weakest = _weakestTheme(progress);
         final totalPuzzles = controller.manifest?.totalPuzzles ?? 12201;
@@ -148,29 +145,63 @@ class LobbyScreen extends StatelessWidget {
             titleSpacing: 16,
             title: Row(
               children: [
-                const BarakaBrandLogo(size: 32),
-                const SizedBox(width: 10),
-                RichText(
-                  text: TextSpan(
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -0.3,
-                          fontSize: 18,
+                const BarakaBrandLogo(size: 30),
+                const SizedBox(width: 9),
+                Flexible(
+                  child: RichText(
+                    overflow: TextOverflow.ellipsis,
+                    text: TextSpan(
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            fontSize: 17.5,
+                          ),
+                      children: [
+                        TextSpan(
+                          text: s.appBrandFirst,
+                          style: TextStyle(color: cs.onSurface),
                         ),
-                    children: [
-                      TextSpan(text: 'baraka', style: TextStyle(color: cs.onSurface)),
-                      TextSpan(text: '.chess', style: TextStyle(color: cs.primary)),
-                    ],
+                        TextSpan(
+                          text: s.appBrandAccent,
+                          style: TextStyle(color: cs.primary),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ],
             ),
             actions: [
+              // 1-Tap EN / FR / AR Language Pill
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                child: InkWell(
+                  borderRadius: BorderRadius.circular(16),
+                  onTap: _cycleLanguage,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: cs.primaryContainer,
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(color: cs.primary.withValues(alpha: 0.3)),
+                    ),
+                    alignment: Alignment.center,
+                    child: Text(
+                      controller.language.shortBadge,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        color: cs.primary,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
               IconButton(
-                tooltip: isDark ? 'Switch to light mode' : 'Switch to dark mode',
+                tooltip: isDark ? s.lightLabel : s.darkLabel,
                 icon: Icon(
                   isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
-                  size: 21,
+                  size: 20,
                 ),
                 onPressed: () {
                   controller.updateSettings(
@@ -183,19 +214,19 @@ class LobbyScreen extends StatelessWidget {
                 },
               ),
               IconButton(
-                tooltip: 'Stats & Backup',
-                icon: const Icon(Icons.bar_chart_rounded, size: 22),
+                tooltip: s.statsBtn,
+                icon: const Icon(Icons.bar_chart_rounded, size: 21),
                 onPressed: () => showStatsSheet(context, controller),
               ),
               IconButton(
-                tooltip: 'Settings',
-                icon: const Icon(Icons.tune_rounded, size: 21),
+                tooltip: s.settingsSheetTitle,
+                icon: const Icon(Icons.tune_rounded, size: 20),
                 onPressed: () => showSettingsSheet(context, controller),
               ),
               IconButton(
-                tooltip: 'About baraka.chess',
-                icon: const Icon(Icons.info_outline_rounded, size: 21),
-                onPressed: () => showAboutBarakaSheet(context),
+                tooltip: s.appFullName,
+                icon: const Icon(Icons.info_outline_rounded, size: 20),
+                onPressed: () => showAboutBarakaSheet(context, controller),
               ),
             ],
           ),
@@ -204,7 +235,7 @@ class LobbyScreen extends StatelessWidget {
             child: ListView(
               padding: const EdgeInsets.fromLTRB(16, 10, 16, 28),
               children: [
-                // 1. Forest Emerald Hero Banner Card
+                // 1. Forest Emerald Hero Banner Card with Coach Barkok
                 Container(
                   padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
@@ -225,20 +256,16 @@ class LobbyScreen extends StatelessWidget {
                     border: Border.all(
                       color: cs.primary.withValues(alpha: isDark ? 0.28 : 0.2),
                     ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: isDark ? 0.3 : 0.06),
-                        blurRadius: 18,
-                        offset: const Offset(0, 8),
-                      ),
-                    ],
                   ),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
-                          const BarakaBrandLogo(size: 72, elevated: true),
+                          const BarkokMascot(
+                            mood: BarkokMood.happy,
+                            size: 68,
+                          ),
                           const SizedBox(width: 14),
                           Expanded(
                             child: Column(
@@ -264,13 +291,16 @@ class LobbyScreen extends StatelessWidget {
                                       Icon(Icons.workspace_premium_rounded,
                                           size: 13, color: gold),
                                       const SizedBox(width: 4),
-                                      Text(
-                                        rank.title.toUpperCase(),
-                                        style: TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w800,
-                                          letterSpacing: 0.6,
-                                          color: gold,
+                                      Flexible(
+                                        child: Text(
+                                          s.rankTitle(rank.tierIndex).toUpperCase(),
+                                          style: TextStyle(
+                                            fontSize: 10,
+                                            fontWeight: FontWeight.w800,
+                                            letterSpacing: 0.5,
+                                            color: gold,
+                                          ),
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ),
                                     ],
@@ -318,7 +348,7 @@ class LobbyScreen extends StatelessWidget {
                                 ),
                                 const SizedBox(height: 3),
                                 Text(
-                                  'Next rank at ${rank.nextMilestone} Elo',
+                                  s.nextRankAt(rank.nextMilestone),
                                   style: TextStyle(
                                     fontSize: 10.5,
                                     fontWeight: FontWeight.w600,
@@ -330,7 +360,7 @@ class LobbyScreen extends StatelessWidget {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 14),
 
                       // Primary CTA
                       SizedBox(
@@ -342,8 +372,8 @@ class LobbyScreen extends StatelessWidget {
                           icon: const Icon(Icons.play_arrow_rounded, size: 22),
                           label: Text(
                             controller.puzzle != null
-                                ? 'Play Rated Puzzles'
-                                : 'Start Rated Training',
+                                ? s.playRatedCta
+                                : s.startRatedCta,
                             style: const TextStyle(
                               fontSize: 15,
                               fontWeight: FontWeight.w800,
@@ -353,7 +383,7 @@ class LobbyScreen extends StatelessWidget {
                       ),
                       const SizedBox(height: 12),
 
-                      // 3 Compact Stats Tiles
+                      // 3 Compact Stats Tiles (Daily Goal = 3 puzzles for Barkok notification streak!)
                       Row(
                         children: [
                           Expanded(
@@ -361,7 +391,7 @@ class LobbyScreen extends StatelessWidget {
                               icon: Icons.local_fire_department_rounded,
                               iconColor: gold,
                               value: '${progress.streak}',
-                              label: 'Streak · Best ${progress.bestStreak}',
+                              label: s.streakBest(progress.bestStreak),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -370,16 +400,20 @@ class LobbyScreen extends StatelessWidget {
                               icon: Icons.verified_rounded,
                               iconColor: cs.primary,
                               value: accuracy != null ? '$accuracy%' : '—',
-                              label: '${progress.totalSolved} Solved',
+                              label: s.solvedCount(progress.totalSolved),
                             ),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
                             child: _MiniStatBox(
-                              icon: Icons.today_rounded,
-                              iconColor: cs.primary,
+                              icon: solvedToday >= dailyGoal
+                                  ? Icons.check_circle_rounded
+                                  : Icons.notifications_active_rounded,
+                              iconColor: solvedToday >= dailyGoal
+                                  ? BarakaColors.success
+                                  : gold,
                               value: '$solvedToday/$dailyGoal',
-                              label: 'Today',
+                              label: s.todayLabel,
                             ),
                           ),
                         ],
@@ -395,16 +429,16 @@ class LobbyScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'TRAINING MODES',
+                      s.trainingModesHeading,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
-                        letterSpacing: 0.9,
+                        letterSpacing: 0.7,
                         color: cs.onSurfaceVariant,
                       ),
                     ),
                     Text(
-                      '${_formatCount(totalPuzzles)} verified puzzles',
+                      s.verifiedPuzzlesCount(_formatCount(totalPuzzles)),
                       style: TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.w600,
@@ -418,20 +452,19 @@ class LobbyScreen extends StatelessWidget {
                 _ModeArenaCard(
                   icon: Icons.emoji_events_rounded,
                   accent: cs.primary,
-                  title: 'Rated Adaptive',
-                  subtitle:
-                      'Elo-matched puzzles around ${progress.rating} that scale with every solve.',
+                  title: s.ratedArenaTitle,
+                  subtitle: s.ratedArenaSubtitle(progress.rating),
                   badgeText: '~${progress.rating} Elo',
                   onTap: () => _openTrainer(context, mode: TrainingMode.rated),
                 ),
                 const SizedBox(height: 10),
                 _ModeArenaCard(
                   icon: Icons.filter_list_rounded,
-                  accent: isDark ? BarakaColors.darkLightGreen : BarakaColors.sageGreen,
-                  title: 'Themes & Rating Lab',
-                  subtitle:
-                      'Train specific tactical patterns and custom rating bands on demand.',
-                  badgeText: '25 Motifs',
+                  accent:
+                      isDark ? BarakaColors.darkLightGreen : BarakaColors.sageGreen,
+                  title: s.themesArenaTitle,
+                  subtitle: s.themesArenaSubtitle,
+                  badgeText: s.motifsBadge,
                   onTap: () => _openTrainer(
                     context,
                     mode: TrainingMode.custom,
@@ -442,11 +475,14 @@ class LobbyScreen extends StatelessWidget {
                 _ModeArenaCard(
                   icon: Icons.replay_rounded,
                   accent: mistakeCount > 0 ? BarakaColors.error : gold,
-                  title: 'Mistake Review',
+                  title: s.mistakesArenaTitle,
                   subtitle: weakest != null
-                      ? 'Focus opportunity: ${getThemeLabel(weakest.id)} (${weakest.accuracy}% accuracy).'
-                      : 'Retry missed puzzles until every pattern becomes instinct.',
-                  badgeText: mistakeCount > 0 ? '$mistakeCount queued' : 'All clear',
+                      ? s.mistakesFocus(
+                          s.motif(weakest.id).label,
+                          weakest.accuracy,
+                        )
+                      : s.mistakesArenaDefault,
+                  badgeText: s.queuedBadge(mistakeCount),
                   badgeWarning: mistakeCount > 0,
                   onTap: () {
                     if (mistakeCount > 0) {
@@ -468,11 +504,11 @@ class LobbyScreen extends StatelessWidget {
                         Icon(Icons.bolt_rounded, size: 16, color: gold),
                         const SizedBox(width: 4),
                         Text(
-                          'QUICK-LAUNCH DRILLS',
+                          s.quickDrillsHeading,
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.9,
+                            letterSpacing: 0.7,
                             color: cs.onSurfaceVariant,
                           ),
                         ),
@@ -486,9 +522,10 @@ class LobbyScreen extends StatelessWidget {
                         openFilterOnStart: true,
                       ),
                       child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        padding:
+                            const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         child: Text(
-                          'All 25 →',
+                          s.all25Link,
                           style: TextStyle(
                             fontSize: 12,
                             fontWeight: FontWeight.w700,
@@ -516,8 +553,9 @@ class LobbyScreen extends StatelessWidget {
                     final count = controller.manifest?.themes[drill.id];
                     final stat = progress.themeStats[drill.id];
                     final total = stat != null ? stat.solved + stat.failed : 0;
-                    final acc =
-                        total > 0 ? ((stat!.solved / total) * 100).round() : null;
+                    final acc = total > 0
+                        ? ((stat!.solved / total) * 100).round()
+                        : null;
 
                     return Material(
                       color: cs.surface,
@@ -528,7 +566,7 @@ class LobbyScreen extends StatelessWidget {
                         child: Container(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
-                            vertical: 10,
+                            vertical: 9,
                           ),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(16),
@@ -541,19 +579,7 @@ class LobbyScreen extends StatelessWidget {
                               Row(
                                 children: [
                                   Icon(drill.icon, size: 14, color: cs.primary),
-                                  const SizedBox(width: 5),
-                                  Expanded(
-                                    child: Text(
-                                      drill.tag.toUpperCase(),
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 0.4,
-                                        color: cs.primary,
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
+                                  const Spacer(),
                                   if (acc != null)
                                     Text(
                                       '$acc%',
@@ -576,9 +602,9 @@ class LobbyScreen extends StatelessWidget {
                               ),
                               const SizedBox(height: 5),
                               Text(
-                                getThemeLabel(drill.id),
+                                s.motif(drill.id).label,
                                 style: TextStyle(
-                                  fontSize: 13.5,
+                                  fontSize: 13,
                                   fontWeight: FontWeight.w800,
                                   color: cs.onSurface,
                                 ),
@@ -595,74 +621,75 @@ class LobbyScreen extends StatelessWidget {
 
                 const SizedBox(height: 18),
 
-                // 4. Board Appearance & Offline Craft Footer Card
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: BoxDecoration(
-                    color: cs.surface,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(color: cs.outlineVariant),
-                  ),
-                  child: Row(
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(6),
-                        child: SizedBox(
-                          width: 28,
-                          height: 28,
-                          child: Column(
-                            children: [
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Expanded(child: ColoredBox(color: palette.light)),
-                                    Expanded(child: ColoredBox(color: palette.dark)),
-                                  ],
+                // 4. Visual Board & Live Piece Preview Customize Card
+                InkWell(
+                  borderRadius: BorderRadius.circular(18),
+                  onTap: () => showSettingsSheet(context, controller),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 12),
+                    decoration: BoxDecoration(
+                      color: cs.surface,
+                      borderRadius: BorderRadius.circular(18),
+                      border: Border.all(color: cs.outlineVariant),
+                    ),
+                    child: Row(
+                      children: [
+                        // Mini live board + actual piece graphic preview!
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: SizedBox(
+                            width: 38,
+                            height: 38,
+                            child: ColoredBox(
+                              color: palette.dark,
+                              child: Padding(
+                                padding: const EdgeInsets.all(3),
+                                child: Image(
+                                  image: pieceAssets[PieceKind.whiteKnight]!,
+                                  fit: BoxFit.contain,
                                 ),
                               ),
-                              Expanded(
-                                child: Row(
-                                  children: [
-                                    Expanded(child: ColoredBox(color: palette.dark)),
-                                    Expanded(child: ColoredBox(color: palette.light)),
-                                  ],
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 11),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                s.boardOfflineFooter(
+                                  '${s.boardPaletteName(palette.id.name)} · ${s.pieceSetName(settings.pieceTheme.name)}',
+                                ),
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onSurface,
+                                ),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                              Text(
+                                '${s.coachName} · Lichess Open DB (CC0)',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  color: cs.onSurfaceVariant,
                                 ),
                               ),
                             ],
                           ),
                         ),
-                      ),
-                      const SizedBox(width: 11),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${palette.label} Board · Offline Ready',
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                fontWeight: FontWeight.w700,
-                                color: cs.onSurface,
-                              ),
-                            ),
-                            Text(
-                              'Lichess Open Database (CC0) · Zero ads',
-                              style: TextStyle(
-                                fontSize: 11,
-                                color: cs.onSurfaceVariant,
-                              ),
-                            ),
-                          ],
+                        Text(
+                          s.customizeBtn,
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w800,
+                            color: cs.primary,
+                          ),
                         ),
-                      ),
-                      TextButton(
-                        onPressed: () => showSettingsSheet(context, controller),
-                        child: const Text(
-                          'Customize',
-                          style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ],
@@ -815,25 +842,17 @@ class _ModeArenaCard extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 4),
                     Text(
                       subtitle,
                       style: TextStyle(
                         fontSize: 12,
                         color: cs.onSurfaceVariant,
-                        height: 1.3,
+                        height: 1.35,
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
                   ],
                 ),
-              ),
-              const SizedBox(width: 6),
-              Icon(
-                Icons.chevron_right_rounded,
-                size: 20,
-                color: cs.onSurfaceVariant,
               ),
             ],
           ),

@@ -1,8 +1,13 @@
-package com.barakachess.app
+package com.barkokchess.app
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.os.Build
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,10 +20,9 @@ import kotlin.math.exp
 import kotlin.math.sin
 
 class MainActivity : FlutterActivity() {
-    private val channelName = "com.barakachess.app/audio"
+    private val audioChannelName = "com.barkokchess.app/audio"
+    private val notifChannelName = "com.barkokchess.app/notifications"
 
-    // Bounded queue with DiscardOldestPolicy ensures rapid ply scrubbing never
-    // queues dozens of audio threads on low-end Android CPUs.
     private val audioExecutor = ThreadPoolExecutor(
         1,
         1,
@@ -28,8 +32,6 @@ class MainActivity : FlutterActivity() {
         ThreadPoolExecutor.DiscardOldestPolicy()
     )
 
-    // Pre-cache synthesized 16-bit PCM waveforms (~35 KB total) so playing any
-    // move sound takes zero math/allocation overhead during gameplay.
     private val pcmCache = ConcurrentHashMap<String, ShortArray>()
 
     private val audioAttrs: AudioAttributes by lazy {
@@ -49,7 +51,8 @@ class MainActivity : FlutterActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, channelName)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, audioChannelName)
             .setMethodCallHandler { call, result ->
                 if (call.method == "playSound") {
                     val effect = call.argument<String>("effect") ?: "move"
@@ -59,6 +62,74 @@ class MainActivity : FlutterActivity() {
                     result.notImplemented()
                 }
             }
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, notifChannelName)
+            .setMethodCallHandler { call, result ->
+                when (call.method) {
+                    "requestPermission" -> {
+                        requestNotificationPermissionIfNeeded()
+                        result.success(hasNotificationPermission())
+                    }
+                    "syncDailyCoach" -> {
+                        val enabled = call.argument<Boolean>("enabled") ?: true
+                        val solvedToday = call.argument<Int>("solvedToday") ?: 0
+                        val streak = call.argument<Int>("streak") ?: 0
+                        val lang = call.argument<String>("lang") ?: "en"
+                        if (enabled) {
+                            requestNotificationPermissionIfNeeded()
+                        }
+                        BarkokNotificationHelper.syncState(
+                            context = applicationContext,
+                            enabled = enabled,
+                            solvedToday = solvedToday,
+                            streak = streak,
+                            lang = lang
+                        )
+                        result.success(true)
+                    }
+                    "sendTestNotification" -> {
+                        requestNotificationPermissionIfNeeded()
+                        val lang = call.argument<String>("lang") ?: "en"
+                        val solvedToday = call.argument<Int>("solvedToday") ?: 0
+                        val streak = call.argument<Int>("streak") ?: 0
+                        BarkokNotificationHelper.syncState(
+                            context = applicationContext,
+                            enabled = true,
+                            solvedToday = solvedToday,
+                            streak = streak,
+                            lang = lang
+                        )
+                        BarkokNotificationHelper.showCoachNotification(
+                            context = applicationContext,
+                            slotId = 2,
+                            isTest = true
+                        )
+                        result.success(true)
+                    }
+                    else -> result.notImplemented()
+                }
+            }
+    }
+
+    private fun hasNotificationPermission(): Boolean {
+        return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+    }
+
+    private fun requestNotificationPermissionIfNeeded() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && !hasNotificationPermission()) {
+            ActivityCompat.requestPermissions(
+                this,
+                arrayOf(Manifest.permission.POST_NOTIFICATIONS),
+                REQ_NOTIF_PERMISSION
+            )
+        }
     }
 
     private fun getOrCreateSamples(effect: String): ShortArray {
@@ -176,5 +247,6 @@ class MainActivity : FlutterActivity() {
 
     companion object {
         private const val SAMPLE_RATE = 22050
+        private const val REQ_NOTIF_PERMISSION = 2364
     }
 }

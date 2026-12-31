@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:dartchess/dartchess.dart';
+import '../l10n/app_strings.dart';
 
 enum TrainingMode { rated, custom, mistakes }
 
@@ -15,7 +16,7 @@ enum PuzzleStatus {
 
 enum BoardThemeId { forest, walnut, slate, amethyst, marble, obsidian }
 
-enum PieceThemeId { cburnett, merida, alpha }
+enum PieceThemeId { cburnett, merida, staunty, maestro, alpha, horsey }
 
 enum AppThemePreference { dark, light }
 
@@ -290,6 +291,9 @@ class UserSettings {
     this.autoAdvance = false,
     this.showObjectiveHint = true,
     this.showCoordinates = true,
+    this.notificationsEnabled = true,
+    this.language,
+    this.adFreeUntilMs = 0,
     this.customPuzzleBaseUrl = '',
   });
 
@@ -301,7 +305,16 @@ class UserSettings {
   final bool autoAdvance;
   final bool showObjectiveHint;
   final bool showCoordinates;
+  final bool notificationsEnabled;
+  final AppLanguage? language;
+  final int adFreeUntilMs;
   final String customPuzzleBaseUrl;
+
+  AppLanguage get effectiveLanguage =>
+      language ?? AppLanguageX.detectSystemDefault();
+
+  bool get isAdFreeActive =>
+      adFreeUntilMs > DateTime.now().millisecondsSinceEpoch;
 
   UserSettings copyWith({
     AppThemePreference? themeMode,
@@ -312,6 +325,9 @@ class UserSettings {
     bool? autoAdvance,
     bool? showObjectiveHint,
     bool? showCoordinates,
+    bool? notificationsEnabled,
+    AppLanguage? language,
+    int? adFreeUntilMs,
     String? customPuzzleBaseUrl,
   }) {
     return UserSettings(
@@ -323,6 +339,9 @@ class UserSettings {
       autoAdvance: autoAdvance ?? this.autoAdvance,
       showObjectiveHint: showObjectiveHint ?? this.showObjectiveHint,
       showCoordinates: showCoordinates ?? this.showCoordinates,
+      notificationsEnabled: notificationsEnabled ?? this.notificationsEnabled,
+      language: language ?? this.language,
+      adFreeUntilMs: adFreeUntilMs ?? this.adFreeUntilMs,
       customPuzzleBaseUrl: customPuzzleBaseUrl ?? this.customPuzzleBaseUrl,
     );
   }
@@ -336,6 +355,9 @@ class UserSettings {
         'autoAdvance': autoAdvance,
         'showObjectiveHint': showObjectiveHint,
         'showCoordinates': showCoordinates,
+        'notificationsEnabled': notificationsEnabled,
+        'language': effectiveLanguage.code,
+        'adFreeUntilMs': adFreeUntilMs,
         'customPuzzleBaseUrl': customPuzzleBaseUrl,
       };
 
@@ -361,6 +383,14 @@ class UserSettings {
           json['showObjectiveHint'] is bool ? json['showObjectiveHint'] as bool : true,
       showCoordinates:
           json['showCoordinates'] is bool ? json['showCoordinates'] as bool : true,
+      notificationsEnabled: json['notificationsEnabled'] is bool
+          ? json['notificationsEnabled'] as bool
+          : true,
+      language: json['language'] is String
+          ? AppLanguageX.fromCode(json['language'] as String)
+          : null,
+      adFreeUntilMs:
+          json['adFreeUntilMs'] is num ? (json['adFreeUntilMs'] as num).toInt() : 0,
       customPuzzleBaseUrl: json['customPuzzleBaseUrl'] is String
           ? (json['customPuzzleBaseUrl'] as String).trim()
           : '',

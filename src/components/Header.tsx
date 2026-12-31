@@ -3,8 +3,8 @@ import {
   Flame,
   Home,
   Moon,
+  Palette,
   RotateCcw,
-  Settings,
   SlidersHorizontal,
   Sun,
   Trophy,
@@ -12,6 +12,7 @@ import {
   VolumeX,
 } from 'lucide-react';
 import type { TrainingMode, UserProgress } from '../types/puzzle';
+import { LANGUAGE_OPTIONS, UI_STRINGS, type AppLanguage } from '../lib/i18n';
 
 export type AppView = 'lobby' | 'trainer';
 
@@ -27,13 +28,14 @@ interface HeaderProps {
   onOpenSettings: () => void;
   onToggleSound: () => void;
   onToggleTheme: () => void;
+  onCycleLanguage: () => void;
 }
 
 export function BrandLogo({ className = 'w-8 h-8' }: { className?: string }) {
   return (
     <img
       src={`${import.meta.env.BASE_URL}icon-192.png`}
-      alt="baraka.chess logo"
+      alt="Barkok Chess logo"
       className={`${className} shrink-0 object-contain select-none`}
     />
   );
@@ -51,33 +53,45 @@ export function Header({
   onOpenSettings,
   onToggleSound,
   onToggleTheme,
+  onCycleLanguage,
 }: HeaderProps) {
   const mistakeCount = progress.mistakeQueue.length;
   const isDark = progress.settings.themeMode === 'dark';
   const isLobby = view === 'lobby';
+  const lang: AppLanguage = progress.settings.language || 'en';
+  const ui = UI_STRINGS[lang];
+  const langBadge = LANGUAGE_OPTIONS.find((l) => l.id === lang)?.short ?? 'EN';
 
   return (
-    <header className="sticky top-0 z-30 border-b border-[#E2E6DE] dark:border-[#344237] bg-white/90 dark:bg-[#1C261F]/90 backdrop-blur-md">
+    <header className="sticky top-0 z-30 border-b border-[#E2E6DE] dark:border-[#344237] bg-white/95 dark:bg-[#1C261F]/95">
       <div className="max-w-7xl mx-auto px-3 sm:px-5 h-13 sm:h-14 flex items-center justify-between gap-2">
         {/* Brand (click returns to Lobby) */}
         <button
           type="button"
           onClick={onGoLobby}
-          title="Return to Lobby"
+          title={ui.lobbyNav}
           className="flex items-center gap-2.5 min-w-0 group focus:outline-none"
         >
-          <BrandLogo className="w-8 h-8 drop-shadow-xs transition-transform group-hover:scale-105" />
-          <div className="leading-tight truncate text-left">
-            <span className="font-bold tracking-tight text-[#202B27] dark:text-[#EEF3E9] text-base">
-              baraka<span className="text-[#236349] dark:text-[#AAD4AD]">.chess</span>
+          <BrandLogo className="w-8 h-8 transition-transform group-hover:scale-105" />
+          <div className="leading-tight truncate text-start">
+            <span className="font-extrabold tracking-tight text-[#202B27] dark:text-[#EEF3E9] text-base">
+              {lang === 'ar' ? (
+                <>
+                  شطرنج <span className="text-[#236349] dark:text-[#AAD4AD]">برقوق</span>
+                </>
+              ) : (
+                <>
+                  Barkok<span className="text-[#236349] dark:text-[#AAD4AD]"> Chess</span>
+                </>
+              )}
             </span>
-            <span className="hidden xl:inline-block ml-2 text-xs font-medium text-[#52605A] dark:text-[#BECABE]">
-              Tactics Trainer
+            <span className="hidden xl:inline-block ms-2 text-xs font-medium text-[#52605A] dark:text-[#BECABE]">
+              {ui.appTagline}
             </span>
           </div>
         </button>
 
-        {/* Desktop Mode Switcher (Lobby + 3 Training Modes) */}
+        {/* Desktop Mode Switcher */}
         <nav
           aria-label="Navigation and training modes"
           className="hidden lg:flex items-center p-1 rounded-full bg-[#EDF3E8]/70 dark:bg-[#151C18]/80 border border-[#E2E6DE] dark:border-[#344237]"
@@ -92,7 +106,7 @@ export function Header({
             }`}
           >
             <Home className="w-3.5 h-3.5" />
-            Lobby
+            {ui.lobbyNav}
           </button>
 
           <button
@@ -105,7 +119,7 @@ export function Header({
             }`}
           >
             <Trophy className="w-3.5 h-3.5" />
-            Rated Adaptive
+            {ui.ratedNav}
           </button>
 
           <button
@@ -121,7 +135,7 @@ export function Header({
             }`}
           >
             <SlidersHorizontal className="w-3.5 h-3.5" />
-            Themes &amp; Rating
+            {ui.themesNav}
           </button>
 
           <button
@@ -137,10 +151,10 @@ export function Header({
             }`}
           >
             <RotateCcw className="w-3.5 h-3.5" />
-            Mistakes
+            {ui.mistakesNav}
             {mistakeCount > 0 && (
               <span
-                className={`ml-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
+                className={`ms-0.5 px-1.5 py-0.2 rounded-full text-[10px] font-bold tabular-nums ${
                   !isLobby && mode === 'mistakes'
                     ? 'bg-white/20 text-white'
                     : 'bg-rose-500/15 text-rose-600 dark:text-rose-400'
@@ -153,12 +167,11 @@ export function Header({
         </nav>
 
         {/* Right Controls */}
-        <div className="flex items-center gap-1.5 sm:gap-2">
+        <div className="flex items-center gap-1 sm:gap-1.5">
           <button
             type="button"
             onClick={onOpenStats}
-            title="View puzzle rating and stats"
-            className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#EDF3E8] dark:bg-[#202B23] hover:bg-[#BCE1B9] dark:hover:bg-[#26362A] border border-[#E2E6DE] dark:border-[#344237] transition-colors"
+            className="flex items-center gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#EDF3E8] dark:bg-[#202B23] hover:bg-[#BCE1B9] dark:hover:bg-[#26362A] border border-[#E2E6DE] dark:border-[#344237] transition-colors"
           >
             <span className="text-xs sm:text-sm font-bold tabular-nums text-[#202B27] dark:text-[#EEF3E9]">
               {progress.rating}
@@ -170,11 +183,20 @@ export function Header({
             </span>
           </button>
 
+          {/* 1-Tap EN / FR / AR Language Pill */}
+          <button
+            type="button"
+            onClick={onCycleLanguage}
+            title={ui.languageLabel}
+            className="px-2.5 py-1.5 rounded-full text-xs font-extrabold bg-[#EDF3E8] dark:bg-[#26362A] text-[#236349] dark:text-[#AAD4AD] border border-[#236349]/20 dark:border-[#AAD4AD]/25 hover:opacity-90 transition-opacity"
+          >
+            {langBadge}
+          </button>
+
           <button
             type="button"
             onClick={onToggleSound}
-            aria-label={progress.settings.soundEnabled ? 'Mute sound effects' : 'Enable sound effects'}
-            title={progress.settings.soundEnabled ? 'Mute sound' : 'Unmute sound'}
+            aria-label="Toggle sound"
             className="p-2 rounded-full text-[#52605A] dark:text-[#BECABE] hover:text-[#202B27] dark:hover:text-[#EEF3E9] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23] transition-colors"
           >
             {progress.settings.soundEnabled ? (
@@ -187,8 +209,7 @@ export function Header({
           <button
             type="button"
             onClick={onToggleTheme}
-            aria-label={isDark ? 'Switch to light theme' : 'Switch to dark theme'}
-            title={isDark ? 'Light mode' : 'Dark mode'}
+            aria-label="Toggle theme"
             className="p-2 rounded-full text-[#52605A] dark:text-[#BECABE] hover:text-[#202B27] dark:hover:text-[#EEF3E9] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23] transition-colors"
           >
             {isDark ? <Sun className="w-4 h-4" /> : <Moon className="w-4 h-4" />}
@@ -197,8 +218,7 @@ export function Header({
           <button
             type="button"
             onClick={onOpenStats}
-            aria-label="Open statistics and backup"
-            title="Stats & JSON Backup"
+            aria-label="Stats"
             className="hidden sm:inline-flex p-2 rounded-full text-[#52605A] dark:text-[#BECABE] hover:text-[#202B27] dark:hover:text-[#EEF3E9] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23] transition-colors"
           >
             <BarChart3 className="w-4 h-4" />
@@ -207,11 +227,11 @@ export function Header({
           <button
             type="button"
             onClick={onOpenSettings}
-            aria-label="Open board and dataset settings"
-            title="Board & Dataset Settings"
-            className="p-2 rounded-full text-[#52605A] dark:text-[#BECABE] hover:text-[#202B27] dark:hover:text-[#EEF3E9] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23] transition-colors"
+            aria-label={ui.settingsTitle}
+            title={ui.settingsTitle}
+            className="p-2 rounded-full text-[#236349] dark:text-[#AAD4AD] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23] transition-colors"
           >
-            <Settings className="w-4 h-4" />
+            <Palette className="w-4 h-4" />
           </button>
         </div>
       </div>
@@ -228,7 +248,7 @@ export function Header({
           }`}
         >
           <Home className="w-3.5 h-3.5" />
-          Lobby
+          {ui.lobbyNav}
         </button>
 
         <button
@@ -241,7 +261,7 @@ export function Header({
           }`}
         >
           <Trophy className="w-3.5 h-3.5" />
-          Rated
+          {ui.ratedNav}
         </button>
 
         <button
@@ -257,7 +277,7 @@ export function Header({
           }`}
         >
           <SlidersHorizontal className="w-3.5 h-3.5" />
-          Themes
+          {ui.themesNav}
         </button>
 
         <button
@@ -273,7 +293,7 @@ export function Header({
           }`}
         >
           <RotateCcw className="w-3.5 h-3.5" />
-          Mistakes
+          {ui.mistakesNav}
           {mistakeCount > 0 && (
             <span
               className={`px-1 rounded-full text-[10px] font-bold tabular-nums ${

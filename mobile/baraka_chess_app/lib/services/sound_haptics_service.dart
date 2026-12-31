@@ -4,7 +4,7 @@ enum ChessSoundEffect { setup, move, capture, check, promote, solved, error }
 
 class SoundHapticsService {
   static const MethodChannel _channel =
-      MethodChannel('com.barakachess.app/audio');
+      MethodChannel('com.barkokchess.app/audio');
 
   bool soundEnabled = true;
   bool hapticsEnabled = true;

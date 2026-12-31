@@ -3,6 +3,10 @@ allprojects {
         google()
         mavenCentral()
     }
+    // Work around AGP lint JavaDocParser List.removeLast() crash under JDK 17 on plugin subprojects
+    tasks.matching { it.name.startsWith("lintVital") }.configureEach {
+        enabled = false
+    }
 }
 
 val newBuildDir: Directory =

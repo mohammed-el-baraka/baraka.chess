@@ -14,7 +14,7 @@ if (hasReleaseKeystore) {
 }
 
 android {
-    namespace = "com.barakachess.app"
+    namespace = "com.barkokchess.app"
     compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
@@ -24,7 +24,7 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.barakachess.app"
+        applicationId = "com.barkokchess.app"
         minSdk = 24
         targetSdk = 36
         versionCode = flutter.versionCode
@@ -36,10 +36,18 @@ android {
             create("release") {
                 keyAlias = keystoreProperties.getProperty("keyAlias")
                 keyPassword = keystoreProperties.getProperty("keyPassword")
-                storeFile = keystoreProperties.getProperty("storeFile")?.let { file(it) }
+                storeFile = keystoreProperties.getProperty("storeFile")?.let { path ->
+                    val candidate = rootProject.file(path)
+                    if (candidate.exists()) candidate else file(path)
+                }
                 storePassword = keystoreProperties.getProperty("storePassword")
             }
         }
+    }
+
+    lint {
+        checkReleaseBuilds = false
+        abortOnError = false
     }
 
     buildTypes {

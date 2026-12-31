@@ -1,25 +1,27 @@
 import 'package:material_ui/material_ui.dart';
+import 'l10n/app_strings.dart';
 import 'screens/lobby_screen.dart';
 import 'state/puzzle_controller.dart';
 import 'theme/app_theme.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
-  runApp(const BarakaChessApp());
+  runApp(const BarkokChessApp());
 }
 
-class BarakaChessApp extends StatefulWidget {
-  const BarakaChessApp({super.key, this.controller});
+// Keep alias so existing tests importing BarakaChessApp continue working seamlessly
+typedef BarakaChessApp = BarkokChessApp;
+
+class BarkokChessApp extends StatefulWidget {
+  const BarkokChessApp({super.key, this.controller});
 
   final PuzzleController? controller;
 
   @override
-  State<BarakaChessApp> createState() => _BarakaChessAppState();
+  State<BarkokChessApp> createState() => _BarkokChessAppState();
 }
 
-class _BarakaChessAppState extends State<BarakaChessApp> {
-  // Pre-build light & dark ThemeData ONCE so MaterialApp never re-runs
-  // ColorScheme.fromSeed or AnimatedTheme interpolation during chess moves!
+class _BarkokChessAppState extends State<BarkokChessApp> {
   static final ThemeData _lightTheme = buildBarakaLightTheme();
   static final ThemeData _darkTheme = buildBarakaDarkTheme();
 
@@ -44,15 +46,22 @@ class _BarakaChessAppState extends State<BarakaChessApp> {
 
   @override
   Widget build(BuildContext context) {
-    return ValueListenableBuilder<ThemeMode>(
-      valueListenable: _controller.themeModeNotifier,
-      builder: (context, mode, _) {
+    return ValueListenableBuilder<(ThemeMode, AppLanguage)>(
+      valueListenable: _controller.appShellNotifier,
+      builder: (context, shell, _) {
+        final (mode, lang) = shell;
         return MaterialApp(
-          title: 'baraka.chess',
+          title: 'Barkok Chess',
           debugShowCheckedModeBanner: false,
           theme: _lightTheme,
           darkTheme: _darkTheme,
           themeMode: mode,
+          builder: (context, child) {
+            return Directionality(
+              textDirection: lang.textDirection,
+              child: child ?? const SizedBox.shrink(),
+            );
+          },
           home: LobbyScreen(controller: _controller),
         );
       },

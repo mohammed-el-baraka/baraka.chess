@@ -2,11 +2,16 @@ import 'dart:async';
 import 'package:chessground/chessground.dart';
 import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
+import '../l10n/app_strings.dart';
 import '../models/puzzle.dart';
+import '../services/ad_service.dart';
+import '../services/barkok_coach.dart';
 import '../services/chess_engine.dart';
+import '../services/notification_service.dart';
 import '../services/progress_storage.dart';
 import '../services/puzzle_repository.dart';
 import '../services/sound_haptics_service.dart';
+import '../widgets/barkok_mascot.dart';
 
 enum FeedbackTone { neutral, success, error, info, warning }
 
@@ -49,9 +54,13 @@ class PuzzleController extends ChangeNotifier {
     PuzzleRepository? repository,
     ProgressStorage? storage,
     SoundHapticsService? audio,
+    BarkokNotificationService? notifications,
+    BarkokAdService? ads,
   })  : _repo = repository ?? PuzzleRepository(),
         _storage = storage ?? ProgressStorage(),
-        _audio = audio ?? SoundHapticsService() {
+        _audio = audio ?? SoundHapticsService(),
+        _notifications = notifications ?? BarkokNotificationService(),
+        _ads = ads ?? BarkokAdService() {
     boardController = ChessboardController(
       game: const GameData(
         fen: kInitialFEN,
@@ -65,13 +74,16 @@ class PuzzleController extends ChangeNotifier {
   final PuzzleRepository _repo;
   final ProgressStorage _storage;
   final SoundHapticsService _audio;
+  final BarkokNotificationService _notifications;
+  final BarkokAdService _ads;
 
   late final ChessboardController boardController;
 
-  /// Dedicated notifier so MaterialApp only rebuilds when dark/light mode changes,
-  /// never on chess moves or ply updates.
-  final ValueNotifier<ThemeMode> themeModeNotifier =
-      ValueNotifier<ThemeMode>(ThemeMode.dark);
+  /// Only triggers MaterialApp rebuilds when themeMode or language changes!
+  final ValueNotifier<(ThemeMode, AppLanguage)> appShellNotifier =
+      ValueNotifier<(ThemeMode, AppLanguage)>(
+    (ThemeMode.dark, AppLanguageX.detectSystemDefault()),
+  );
 
   UserProgress _progress = const UserProgress();
   PuzzleManifest? _manifest;
@@ -95,7 +107,7 @@ class PuzzleController extends ChangeNotifier {
   Set<Shape> _shapes = const {};
   FeedbackBannerState _feedback = const FeedbackBannerState(
     tone: FeedbackTone.info,
-    title: 'Loading baraka.chess puzzles…',
+    title: 'Barkok is loading puzzles…',
   );
 
   bool _isAnalyzing = false;
@@ -112,6 +124,10 @@ class PuzzleController extends ChangeNotifier {
 
   // Getters
   UserProgress get progress => _progress;
+  AppLanguage get language => _progress.settings.effectiveLanguage;
+  AppStrings get strings => AppStrings(language);
+  BarkokAdService get adService => _ads;
+
   PuzzleManifest? get manifest => _manifest;
   String? get manifestError => _manifestError;
   bool get isLoadingPuzzle => _isLoadingPuzzle;
@@ -142,6 +158,36 @@ class PuzzleController extends ChangeNotifier {
   int get maxReplayPly =>
       isCompleted ? (_timeline.isEmpty ? 0 : _timeline.length - 1) : _currentPly;
 
+  BarkokMood get coachMood {
+    if (_status == PuzzleStatus.wrong) return BarkokMood.oops;
+    if (_status == PuzzleStatus.solved) return BarkokMood.happy;
+    if (_hintLevel > 0 || _status == PuzzleStatus.revealed) return BarkokMood.hint;
+    if (_status == PuzzleStatus.solving) return BarkokMood.coaching;
+    return BarkokMood.thinking;
+  }
+
+  TacticalLessonSummary? get activeLesson {
+    final p = _puzzle;
+    if (p == null || _timeline.length < 3 || !isCompleted) return null;
+    return BarkokCoach.buildPostPuzzleLesson(
+      puzzle: p,
+      timeline: _timeline,
+      s: strings,
+    );
+  }
+
+  String? get preSolveRadarClue {
+    final p = _puzzle;
+    if (p == null || isCompleted) return null;
+    return BarkokCoach.buildPreSolveClue(p, strings);
+  }
+
+  int get solvedTodayCount {
+    final now = DateTime.now();
+    final cutoff = DateTime(now.year, now.month, now.day).millisecondsSinceEpoch;
+    return _progress.solvedIds.values.where((r) => r.solvedAt >= cutoff).length;
+  }
+
   String get activeFen {
     if (_isAnalyzing) {
       if (_analysisMoves.isNotEmpty) return _analysisMoves.last.fen;
@@ -155,20 +201,57 @@ class PuzzleController extends ChangeNotifier {
 
   Future<void> init() async {
     _progress = await _storage.load();
-    _syncAudioAndThemeSettings();
+    _syncShellAndAudioSettings();
     notifyListeners();
+    unawaited(_ads.init());
+    unawaited(_syncDailyNotifications());
     await bootDataset();
   }
 
-  void _syncAudioAndThemeSettings() {
+  void _syncShellAndAudioSettings() {
     _audio.soundEnabled = _progress.settings.soundEnabled;
     _audio.hapticsEnabled = _progress.settings.hapticsEnabled;
-    final desired = _progress.settings.themeMode == AppThemePreference.dark
-        ? ThemeMode.dark
-        : ThemeMode.light;
-    if (themeModeNotifier.value != desired) {
-      themeModeNotifier.value = desired;
+    final desiredMode =
+        _progress.settings.themeMode == AppThemePreference.dark
+            ? ThemeMode.dark
+            : ThemeMode.light;
+    final desiredLang = _progress.settings.effectiveLanguage;
+    if (appShellNotifier.value != (desiredMode, desiredLang)) {
+      appShellNotifier.value = (desiredMode, desiredLang);
     }
+  }
+
+  Future<void> _syncDailyNotifications() {
+    return _notifications.syncDailyCoach(
+      enabled: _progress.settings.notificationsEnabled,
+      solvedToday: solvedTodayCount,
+      streak: _progress.streak,
+      lang: language,
+    );
+  }
+
+  Future<void> triggerTestNotification() {
+    return _notifications.sendTestNotification(
+      solvedToday: solvedTodayCount,
+      streak: _progress.streak,
+      lang: language,
+    );
+  }
+
+  Future<bool> unlock24hAdFreeViaRewardedVideo() async {
+    final rewarded = await _ads.showRewardedFor24hAdFree();
+    if (rewarded) {
+      final until = DateTime.now()
+          .add(const Duration(hours: 24))
+          .millisecondsSinceEpoch;
+      updateSettings(_progress.settings.copyWith(adFreeUntilMs: until));
+      return true;
+    }
+    return false;
+  }
+
+  void setLanguage(AppLanguage nextLang) {
+    updateSettings(_progress.settings.copyWith(language: nextLang));
   }
 
   void _clearTimers() {
@@ -254,7 +337,7 @@ class PuzzleController extends ChangeNotifier {
         minRating: mf.ratingMin.clamp(400, 3200),
         maxRating: mf.ratingMax.clamp(600, 3200),
       );
-      await loadNextPuzzle(targetMode: _mode);
+      await loadNextPuzzle(targetMode: _mode, skipInterstitialCheck: true);
     } catch (e) {
       _isLoadingPuzzle = false;
       _manifestError = e.toString();
@@ -264,6 +347,7 @@ class PuzzleController extends ChangeNotifier {
 
   void _startPuzzle(Puzzle nextPuzzle) {
     _clearTimers();
+    final s = strings;
     final nextTimeline = computeSolutionTimeline(nextPuzzle);
     final side = playerSideFromPuzzle(nextPuzzle);
 
@@ -286,16 +370,17 @@ class PuzzleController extends ChangeNotifier {
     _analysisBaseFen = null;
     _analysisMoves = const [];
     _isLoadingPuzzle = false;
-    _feedback = const FeedbackBannerState(
+    _feedback = FeedbackBannerState(
       tone: FeedbackTone.info,
-      title: 'Setting up position…',
-      detail: 'Watch the opponent’s last move',
+      title: s.settingUpTitle,
+      detail: s.watchSetupDetail,
     );
     _syncBoard(animate: false);
     notifyListeners();
 
     _schedule(const Duration(milliseconds: 380), () {
       if (_timeline.length < 2) return;
+      final curStrings = strings;
       final afterSetup = _timeline[1];
       _currentPly = 1;
       _viewPly = 1;
@@ -309,10 +394,8 @@ class PuzzleController extends ChangeNotifier {
       }
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.neutral,
-        title: _playerSide == Side.white
-            ? 'Your turn — White to move'
-            : 'Your turn — Black to move',
-        detail: 'Opponent played ${afterSetup.san ?? ''}',
+        title: curStrings.yourTurnSide(_playerSide == Side.white),
+        detail: curStrings.opponentPlayed(afterSetup.san ?? ''),
       );
       _syncBoard(animate: true);
       notifyListeners();
@@ -324,8 +407,17 @@ class PuzzleController extends ChangeNotifier {
     FilterOptions? targetFilter,
     String? specificPuzzleId,
     int? specificRatingHint,
+    bool skipInterstitialCheck = false,
   }) async {
     _clearTimers();
+
+    // Non-intrusive AdMob check: ONLY triggers between puzzles after 3 DISTINCT missed puzzles
+    if (!skipInterstitialCheck) {
+      await _ads.maybeShowInterstitialBetweenPuzzles(
+        isAdFreeActive: _progress.settings.isAdFreeActive,
+      );
+    }
+
     final activeMode = targetMode ?? _mode;
     final activeFilter = targetFilter ?? _filter;
     final previousSide = _puzzle != null ? _playerSide : null;
@@ -354,8 +446,7 @@ class PuzzleController extends ChangeNotifier {
         if (queue.isEmpty) {
           _isLoadingPuzzle = false;
           _puzzle = null;
-          _emptyPoolMessage =
-              'Your mistake review queue is empty! Missed puzzles from Rated or Theme practice appear here automatically.';
+          _emptyPoolMessage = strings.mistakesArenaDefault;
           _syncBoard(animate: false);
           notifyListeners();
           return;
@@ -398,8 +489,8 @@ class PuzzleController extends ChangeNotifier {
           _puzzle = null;
           _emptyPoolMessage =
               result.totalMatching > 0 && activeFilter.unseenOnly
-                  ? 'You already solved all ${result.totalMatching} matching puzzles! Disable "Unseen only" to replay them.'
-                  : 'No puzzles match your selected themes and rating range. Try broadening the filter.';
+                  ? 'All ${result.totalMatching} matching puzzles solved! Disable "Unseen only" to replay.'
+                  : 'No puzzles match your selected themes and rating range.';
           _syncBoard(animate: false);
           notifyListeners();
           return;
@@ -447,6 +538,7 @@ class PuzzleController extends ChangeNotifier {
     );
     _progress = result.next;
     unawaited(_storage.save(_progress));
+    unawaited(_syncDailyNotifications());
     return affectsRating ? result.ratingDelta : null;
   }
 
@@ -504,6 +596,7 @@ class PuzzleController extends ChangeNotifier {
       return;
     }
 
+    final s = strings;
     final expectedUci = activePuzzle.moves[_currentPly];
     final currentNode = _timeline[_currentPly];
     final remainingPlies = activePuzzle.moves.length - _currentPly;
@@ -576,25 +669,24 @@ class PuzzleController extends ChangeNotifier {
         _audio.play(ChessSoundEffect.solved);
         final cleanSolve = !_madeMistake && !_usedRevealOrFullHint;
         final delta = _recordOutcomeOnce(activePuzzle, cleanSolve);
+        final lesson = BarkokCoach.buildPostPuzzleLesson(
+          puzzle: activePuzzle,
+          timeline: _timeline,
+          s: s,
+        );
         _feedback = FeedbackBannerState(
           tone: FeedbackTone.success,
-          title: check.isCheckmate
-              ? 'Checkmate! Puzzle solved'
-              : 'Brilliant! Puzzle solved',
+          title: check.isCheckmate ? s.checkmateSolved : s.brilliantSolved,
           detail: check.isAlternateMate
-              ? 'Found alternate checkmate (${check.san})'
-              : cleanSolve
-                  ? (_usedAnyHint
-                      ? 'Solved with piece hint'
-                      : 'Solved cleanly on the first attempt')
-                  : 'Completed after retry — saved for review',
+              ? s.foundAltMate(check.san ?? '')
+              : '${lesson.primaryMotifLabel} · ${cleanSolve ? (_usedAnyHint ? s.solvedWithPieceHint : s.solvedCleanFirst) : s.solvedAfterRetry}',
           ratingDelta: delta,
         );
         _syncBoard(animate: true);
         notifyListeners();
 
         if (_progress.settings.autoAdvance) {
-          _schedule(const Duration(milliseconds: 1300), () {
+          _schedule(const Duration(milliseconds: 1450), () {
             unawaited(loadNextPuzzle());
           });
         }
@@ -612,10 +704,8 @@ class PuzzleController extends ChangeNotifier {
         _status = PuzzleStatus.opponentReply;
         _feedback = FeedbackBannerState(
           tone: FeedbackTone.success,
-          title: 'Good move (${check.san})!',
-          detail: check.isAlternateMate
-              ? 'Alternate forced mate — finish it off!'
-              : 'Keep going — find the follow-up',
+          title: s.goodMove(check.san ?? ''),
+          detail: check.isAlternateMate ? s.altMateFollowup : s.keepGoingDetail,
         );
         _syncBoard(animate: true);
         notifyListeners();
@@ -623,6 +713,7 @@ class PuzzleController extends ChangeNotifier {
         _schedule(const Duration(milliseconds: 340), () {
           final replyPly = nextPly + 1;
           if (replyPly >= _timeline.length) return;
+          final curStrings = strings;
           final replyNode = _timeline[replyPly];
           _currentPly = replyPly;
           _viewPly = replyPly;
@@ -636,18 +727,21 @@ class PuzzleController extends ChangeNotifier {
           }
           _feedback = FeedbackBannerState(
             tone: FeedbackTone.neutral,
-            title: _playerSide == Side.white
-                ? 'White to move'
-                : 'Black to move',
-            detail: 'Opponent replied ${replyNode.san ?? ''}',
+            title: curStrings.yourTurnSide(_playerSide == Side.white),
+            detail: curStrings.opponentReplied(replyNode.san ?? ''),
           );
           _syncBoard(animate: true);
           notifyListeners();
         });
       }
     } else {
-      // Legal wrong move
+      // Legal wrong move: record distinct puzzle mistake for gentle 3-puzzle AdMob rule
+      // AND let Coach Barkok diagnose WHY the move failed!
       _madeMistake = true;
+      _ads.recordPuzzleMistake(
+        activePuzzle.id,
+        isAdFreeActive: _progress.settings.isAdFreeActive,
+      );
       _audio.play(ChessSoundEffect.error);
       _status = PuzzleStatus.wrong;
       _shapes = {
@@ -658,16 +752,21 @@ class PuzzleController extends ChangeNotifier {
         ),
       };
       final delta = _recordOutcomeOnce(activePuzzle, false);
+      final diagnosis = BarkokCoach.diagnoseWrongMove(
+        fenBefore: currentNode.fen,
+        fenAfterWrong: check.fen,
+        candidateMove: move,
+        expectedUci: expectedUci,
+        themes: activePuzzle.themes,
+        s: s,
+      );
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.error,
-        title: 'Not the best move (${check.san ?? move.uci})',
-        detail: isMateObjective
-            ? 'Look for a forcing checkmate sequence'
-            : 'Try again, take a hint, or view the solution',
+        title: s.wrongMoveTitle(check.san ?? move.uci),
+        detail: diagnosis,
         ratingDelta: delta,
       );
 
-      // Show the wrong move briefly on the board, then snap back cleanly
       if (check.fen != null) {
         boardController.updatePosition(
           GameData(
@@ -682,7 +781,7 @@ class PuzzleController extends ChangeNotifier {
       }
       notifyListeners();
 
-      _schedule(const Duration(milliseconds: 480), () {
+      _schedule(const Duration(milliseconds: 520), () {
         _status = PuzzleStatus.solving;
         _shapes = const {};
         _syncBoard(animate: true);
@@ -703,6 +802,8 @@ class PuzzleController extends ChangeNotifier {
     if (_currentPly >= activePuzzle.moves.length) return;
     final expectedMove = parseUciMove(activePuzzle.moves[_currentPly]);
     if (expectedMove == null) return;
+    final currentFen = _timeline[_currentPly].fen;
+    final s = strings;
 
     if (_hintLevel == 0) {
       _usedAnyHint = true;
@@ -713,10 +814,16 @@ class PuzzleController extends ChangeNotifier {
           orig: expectedMove.from,
         ),
       };
+      final coach = BarkokCoach.buildStage1Hint(
+        currentFen: currentFen,
+        expectedMove: expectedMove,
+        themes: activePuzzle.themes,
+        s: s,
+      );
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.info,
-        title: 'Hint: move the piece on ${expectedMove.from.name.toUpperCase()}',
-        detail: 'Tap Hint again to reveal the destination square',
+        title: coach.title,
+        detail: coach.detail,
       );
     } else {
       _usedRevealOrFullHint = true;
@@ -728,14 +835,16 @@ class PuzzleController extends ChangeNotifier {
           dest: expectedMove.to,
         ),
       };
-      final promoSuffix = expectedMove.promotion != null
-          ? ' (promote to ${expectedMove.promotion!.letter.toUpperCase()})'
-          : '';
+      final coach = BarkokCoach.buildStage2Hint(
+        currentFen: currentFen,
+        expectedMove: expectedMove,
+        themes: activePuzzle.themes,
+        s: s,
+      );
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.warning,
-        title:
-            'Solution hint: ${expectedMove.from.name.toUpperCase()} → ${expectedMove.to.name.toUpperCase()}$promoSuffix',
-        detail: 'Full move shown (won’t count as a clean first-try solve)',
+        title: coach.title,
+        detail: coach.detail,
       );
     }
     notifyListeners();
@@ -755,10 +864,16 @@ class PuzzleController extends ChangeNotifier {
     _shapes = const {};
     _isAnalyzing = false;
     _analysisMoves = const [];
+
+    final lesson = BarkokCoach.buildPostPuzzleLesson(
+      puzzle: activePuzzle,
+      timeline: _timeline,
+      s: strings,
+    );
     _feedback = FeedbackBannerState(
       tone: FeedbackTone.info,
-      title: 'Solution revealed',
-      detail: 'Use the arrows to step through each move or toggle Analyze',
+      title: lesson.headline,
+      detail: lesson.explanation,
       ratingDelta: delta,
     );
     _syncBoard(animate: true);
@@ -769,6 +884,7 @@ class PuzzleController extends ChangeNotifier {
     final activePuzzle = _puzzle;
     if (activePuzzle == null || _timeline.length < 2) return;
     _clearTimers();
+    final s = strings;
     _isAnalyzing = false;
     _analysisBaseFen = null;
     _analysisMoves = const [];
@@ -777,25 +893,24 @@ class PuzzleController extends ChangeNotifier {
     _currentPly = 0;
     _viewPly = 0;
     _status = PuzzleStatus.setup;
-    _feedback = const FeedbackBannerState(
+    _feedback = FeedbackBannerState(
       tone: FeedbackTone.info,
-      title: 'Retrying puzzle…',
-      detail: 'Watch the opponent’s setup move',
+      title: s.settingUpTitle,
+      detail: s.watchSetupDetail,
     );
     _syncBoard(animate: false);
     notifyListeners();
 
     _schedule(const Duration(milliseconds: 320), () {
+      final curStrings = strings;
       _currentPly = 1;
       _viewPly = 1;
       _status = PuzzleStatus.solving;
       _audio.play(ChessSoundEffect.setup);
       _feedback = FeedbackBannerState(
         tone: FeedbackTone.neutral,
-        title: _playerSide == Side.white
-            ? 'Your turn — White to move'
-            : 'Your turn — Black to move',
-        detail: 'Opponent played ${_timeline[1].san ?? ''}',
+        title: curStrings.yourTurnSide(_playerSide == Side.white),
+        detail: curStrings.opponentPlayed(_timeline[1].san ?? ''),
       );
       _syncBoard(animate: true);
       notifyListeners();
@@ -853,14 +968,19 @@ class PuzzleController extends ChangeNotifier {
 
   void switchMode(TrainingMode nextMode) {
     _mode = nextMode;
-    unawaited(loadNextPuzzle(targetMode: nextMode));
+    unawaited(loadNextPuzzle(targetMode: nextMode, skipInterstitialCheck: true));
   }
 
   void applyFilter(FilterOptions nextFilter) {
     _filter = nextFilter;
     _mode = TrainingMode.custom;
     unawaited(
-        loadNextPuzzle(targetMode: TrainingMode.custom, targetFilter: nextFilter));
+      loadNextPuzzle(
+        targetMode: TrainingMode.custom,
+        targetFilter: nextFilter,
+        skipInterstitialCheck: true,
+      ),
+    );
   }
 
   void practiceTheme(String themeId) {
@@ -880,6 +1000,7 @@ class PuzzleController extends ChangeNotifier {
         targetMode: TrainingMode.mistakes,
         specificPuzzleId: puzzleId,
         specificRatingHint: ratingHint,
+        skipInterstitialCheck: true,
       ),
     );
   }
@@ -888,8 +1009,9 @@ class PuzzleController extends ChangeNotifier {
     final urlChanged = nextSettings.customPuzzleBaseUrl !=
         _progress.settings.customPuzzleBaseUrl;
     _progress = _progress.copyWith(settings: nextSettings);
-    _syncAudioAndThemeSettings();
+    _syncShellAndAudioSettings();
     unawaited(_storage.save(_progress));
+    unawaited(_syncDailyNotifications());
     notifyListeners();
     if (urlChanged) {
       unawaited(bootDataset(baseUrlOverride: nextSettings.customPuzzleBaseUrl));
@@ -898,8 +1020,9 @@ class PuzzleController extends ChangeNotifier {
 
   void importProgress(UserProgress imported) {
     _progress = imported;
-    _syncAudioAndThemeSettings();
+    _syncShellAndAudioSettings();
     unawaited(_storage.save(_progress));
+    unawaited(_syncDailyNotifications());
     notifyListeners();
   }
 
@@ -907,6 +1030,7 @@ class PuzzleController extends ChangeNotifier {
     _progress = UserProgress(settings: _progress.settings);
     _sessionSeen.clear();
     unawaited(_storage.save(_progress));
+    unawaited(_syncDailyNotifications());
     notifyListeners();
   }
 
@@ -920,8 +1044,9 @@ class PuzzleController extends ChangeNotifier {
   void dispose() {
     _disposed = true;
     _clearTimers();
+    _ads.dispose();
     boardController.dispose();
-    themeModeNotifier.dispose();
+    appShellNotifier.dispose();
     super.dispose();
   }
 }

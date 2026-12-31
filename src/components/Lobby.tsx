@@ -5,8 +5,8 @@ import {
   Download,
   Flame,
   Layers,
+  Palette,
   RotateCcw,
-  Settings,
   SlidersHorizontal,
   Sparkles,
   Swords,
@@ -16,6 +16,8 @@ import {
 } from 'lucide-react';
 import type { BoardThemeId, PuzzleManifest, UserProgress } from '../types/puzzle';
 import { getThemeDescription, getThemeLabel } from '../data/themes';
+import { UI_STRINGS, type AppLanguage } from '../lib/i18n';
+import { BarkokMascot } from './BarkokMascot';
 
 interface LobbyProps {
   progress: UserProgress;
@@ -30,14 +32,14 @@ interface LobbyProps {
 }
 
 const QUICK_DRILLS = [
-  { id: 'mateIn1', tag: 'Fast Finish' },
-  { id: 'mateIn2', tag: 'Checkmate' },
-  { id: 'fork', tag: 'Double Attack' },
-  { id: 'pin', tag: 'Tactical Bind' },
-  { id: 'sacrifice', tag: 'Brilliancy' },
-  { id: 'backRankMate', tag: 'King Trap' },
-  { id: 'skewer', tag: 'Line Tactic' },
-  { id: 'endgame', tag: 'Precision' },
+  { id: 'mateIn1' },
+  { id: 'mateIn2' },
+  { id: 'fork' },
+  { id: 'pin' },
+  { id: 'sacrifice' },
+  { id: 'backRankMate' },
+  { id: 'underPromotion' },
+  { id: 'endgame' },
 ] as const;
 
 const BOARD_SWATCHES: Record<BoardThemeId, { label: string; light: string; dark: string }> = {
@@ -49,25 +51,21 @@ const BOARD_SWATCHES: Record<BoardThemeId, { label: string; light: string; dark:
   obsidian: { label: 'Obsidian', light: '#9CA3AF', dark: '#374151' },
 };
 
-function getRankInfo(rating: number): { title: string; nextMilestone: number; progressPct: number } {
-  const milestones = [
-    { cap: 1000, title: 'Apprentice' },
-    { cap: 1200, title: 'Club Challenger' },
-    { cap: 1400, title: 'Tactical Striker' },
-    { cap: 1600, title: 'Sharp Tactician' },
-    { cap: 1800, title: 'Candidate Master' },
-    { cap: 2000, title: 'Master Vision' },
-    { cap: 2400, title: 'Grandmaster Eye' },
-  ];
-  for (let i = 0; i < milestones.length; i++) {
-    const m = milestones[i];
-    if (rating < m.cap) {
-      const floor = i === 0 ? 600 : milestones[i - 1].cap;
-      const pct = Math.max(4, Math.min(100, Math.round(((rating - floor) / (m.cap - floor)) * 100)));
-      return { title: m.title, nextMilestone: m.cap, progressPct: pct };
+function getRankInfo(
+  rating: number,
+  lang: AppLanguage,
+): { title: string; nextMilestone: number; progressPct: number } {
+  const caps = [1000, 1200, 1400, 1600, 1800, 2000, 2400];
+  const titles = UI_STRINGS[lang].ranks;
+  for (let i = 0; i < caps.length; i++) {
+    const cap = caps[i];
+    if (rating < cap) {
+      const floor = i === 0 ? 600 : caps[i - 1];
+      const pct = Math.max(4, Math.min(100, Math.round(((rating - floor) / (cap - floor)) * 100)));
+      return { title: titles[i], nextMilestone: cap, progressPct: pct };
     }
   }
-  return { title: 'Grandmaster Eye', nextMilestone: 2600, progressPct: 100 };
+  return { title: titles[6], nextMilestone: 2600, progressPct: 100 };
 }
 
 function getSolvedTodayCount(progress: UserProgress): number {
@@ -77,7 +75,9 @@ function getSolvedTodayCount(progress: UserProgress): number {
   return Object.values(progress.solvedIds).filter((rec) => rec.solvedAt >= cutoff).length;
 }
 
-function getWeakestTheme(progress: UserProgress): { id: string; accuracy: number; total: number } | null {
+function getWeakestTheme(
+  progress: UserProgress,
+): { id: string; accuracy: number; total: number } | null {
   const entries = Object.entries(progress.themeStats)
     .map(([id, stat]) => {
       const total = stat.solved + stat.failed;
@@ -99,25 +99,25 @@ export function Lobby({
   onOpenStats,
   onOpenSettings,
 }: LobbyProps) {
-  const iconSrc = `${import.meta.env.BASE_URL}icon-512.png`;
+  const lang: AppLanguage = progress.settings.language || 'en';
+  const ui = UI_STRINGS[lang];
   const attempts = progress.totalSolved + progress.totalFailed;
   const accuracy = attempts > 0 ? Math.round((progress.totalSolved / attempts) * 100) : null;
   const mistakeCount = progress.mistakeQueue.length;
   const solvedToday = getSolvedTodayCount(progress);
-  const dailyGoal = 10;
+  const dailyGoal = 3;
   const dailyPct = Math.min(100, Math.round((solvedToday / dailyGoal) * 100));
-  const rank = getRankInfo(progress.rating);
+  const rank = getRankInfo(progress.rating, lang);
   const weakest = getWeakestTheme(progress);
   const boardSwatch = BOARD_SWATCHES[progress.settings.boardTheme] ?? BOARD_SWATCHES.forest;
-  const totalPuzzles = manifest?.totalPuzzles ?? 120;
-  const shardCount = manifest?.shards.length ?? 8;
+  const totalPuzzles = manifest?.totalPuzzles ?? 12201;
+  const shardCount = manifest?.shards.length ?? 16;
 
   return (
     <div className="flex-1 overflow-y-auto slim-scroll">
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-9 space-y-6 sm:space-y-8">
-        {/* Hero Card */}
+        {/* Hero Card featuring Coach Barkok */}
         <section className="relative overflow-hidden rounded-3xl border border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] shadow-sm">
-          {/* Atmospheric emerald radial glow (desktop/tablet only to save GPU fill-rate on low-end mobile) */}
           <div
             aria-hidden="true"
             className="hidden sm:block pointer-events-none absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-35 dark:opacity-25 blur-3xl"
@@ -126,38 +126,32 @@ export function Lobby({
                 'radial-gradient(circle, rgba(35,99,73,0.55) 0%, rgba(75,128,98,0.22) 55%, transparent 75%)',
             }}
           />
-          <div
-            aria-hidden="true"
-            className="hidden sm:block pointer-events-none absolute -bottom-24 -left-16 w-72 h-72 rounded-full opacity-20 dark:opacity-20 blur-3xl"
-            style={{
-              background:
-                'radial-gradient(circle, rgba(219,188,123,0.45) 0%, transparent 70%)',
-            }}
-          />
 
           <div className="relative p-5 sm:p-8 lg:p-9 grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-center">
-            {/* Brand & Primary CTA */}
             <div className="lg:col-span-7 space-y-5">
               <div className="flex items-center gap-4">
-                <img
-                  src={iconSrc}
-                  alt="baraka.chess emblem"
-                  className="w-16 h-16 sm:w-20 sm:h-20 shrink-0 drop-shadow-[0_10px_24px_rgba(35,99,73,0.38)] select-none"
-                />
+                <BarkokMascot mood="happy" size={76} />
                 <div className="min-w-0">
                   <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold uppercase tracking-wider bg-[#FAF3E7] dark:bg-[#26362A] text-[#95692D] dark:text-[#DBBC7B] border border-[#95692D]/20 dark:border-[#DBBC7B]/25">
                     <Crown className="w-3 h-3" />
                     {rank.title}
                   </div>
                   <h1 className="mt-1 text-2xl sm:text-3xl lg:text-4xl font-black tracking-tight text-[#202B27] dark:text-[#EEF3E9]">
-                    baraka<span className="text-[#236349] dark:text-[#AAD4AD]">.chess</span>
+                    {lang === 'ar' ? (
+                      <>
+                        شطرنج <span className="text-[#236349] dark:text-[#AAD4AD]">برقوق</span>
+                      </>
+                    ) : (
+                      <>
+                        Barkok<span className="text-[#236349] dark:text-[#AAD4AD]"> Chess</span>
+                      </>
+                    )}
                   </h1>
                 </div>
               </div>
 
               <p className="text-sm sm:text-base text-[#52605A] dark:text-[#BECABE] max-w-xl leading-relaxed">
-                Train sharper tactical calculation with adaptive Elo puzzles, 25 curated motifs,
-                mistake drills, and an instant analysis sandbox — zero ads, zero clutter.
+                {ui.heroPitch}
               </p>
 
               <div className="flex flex-wrap items-center gap-2.5 sm:gap-3 pt-1">
@@ -167,8 +161,8 @@ export function Lobby({
                   className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#236349] hover:bg-[#184D38] dark:bg-[#AAD4AD] dark:hover:bg-[#C4E6C2] text-white dark:text-[#151C18] text-sm font-extrabold shadow-md shadow-[#236349]/25 transition-all active:scale-[0.98]"
                 >
                   <Swords className="w-4 h-4" />
-                  {hasActivePuzzle ? 'Enter Rated Arena' : 'Play Rated Puzzles'}
-                  <ArrowRight className="w-4 h-4" />
+                  {hasActivePuzzle ? ui.continueRatedCta : ui.playRatedCta}
+                  <ArrowRight className="w-4 h-4 rtl:rotate-180" />
                 </button>
 
                 <button
@@ -177,28 +171,28 @@ export function Lobby({
                   className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-[#EDF3E8] hover:bg-[#BCE1B9] dark:bg-[#202B23] dark:hover:bg-[#26362A] text-[#202B27] dark:text-[#EEF3E9] border border-[#E2E6DE] dark:border-[#344237] text-sm font-bold transition-colors"
                 >
                   <SlidersHorizontal className="w-4 h-4 text-[#236349] dark:text-[#AAD4AD]" />
-                  Pick Themes
+                  {ui.pickThemesCta}
                 </button>
 
                 <a
-                  href="https://github.com/mohammed-el-baraka/baraka.chess/releases/latest"
+                  href="https://github.com/mohammed-el-baraka/barkok-chess/releases/latest"
                   target="_blank"
                   rel="noreferrer"
                   className="inline-flex items-center gap-1.5 px-4 py-3 rounded-full text-xs font-bold text-[#52605A] dark:text-[#BECABE] hover:text-[#236349] dark:hover:text-[#AAD4AD] hover:bg-[#EDF3E8]/70 dark:hover:bg-[#202B23] transition-colors"
                 >
                   <Download className="w-3.5 h-3.5" />
-                  Android APK
+                  {ui.androidApkCta}
                 </a>
               </div>
             </div>
 
-            {/* Live Player Profile & Daily Goal Card */}
+            {/* Live Player Profile & 3-Puzzle Daily Goal Card */}
             <div className="lg:col-span-5">
               <div className="rounded-2xl border border-[#E2E6DE] dark:border-[#344237] bg-[#FAFAF7] dark:bg-[#151C18]/90 p-5 space-y-4">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-bold uppercase tracking-wider text-[#63716A] dark:text-[#A5B4A5]">
-                      Tactical Rating
+                      {ui.tacticalRating}
                     </p>
                     <div className="mt-0.5 flex items-baseline gap-2">
                       <span className="text-4xl font-black tabular-nums tracking-tight text-[#202B27] dark:text-[#EEF3E9]">
@@ -212,18 +206,17 @@ export function Lobby({
                   <button
                     type="button"
                     onClick={onOpenStats}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#EDF3E8] dark:bg-[#26362A] text-[#236349] dark:text-[#AAD4AD] hover:opacity-90 transition-opacity"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-full text-xs font-bold bg-[#EDF3E8] dark:bg-[#26362A] text-[#236349] dark:text-[#AAD4AD]"
                   >
                     <BarChart3 className="w-3.5 h-3.5" />
-                    Stats
+                    {ui.statsBtn}
                   </button>
                 </div>
 
-                {/* Next Rank Progress */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between text-[11px] font-semibold">
                     <span className="text-[#52605A] dark:text-[#BECABE]">
-                      Next milestone: {rank.nextMilestone}
+                      {ui.nextMilestone}: {rank.nextMilestone}
                     </span>
                     <span className="tabular-nums text-[#236349] dark:text-[#AAD4AD]">
                       {rank.progressPct}%
@@ -237,7 +230,6 @@ export function Lobby({
                   </div>
                 </div>
 
-                {/* 3 Compact Metrics */}
                 <div className="grid grid-cols-3 gap-2 pt-1">
                   <div className="rounded-xl border border-[#E2E6DE] dark:border-[#344237] bg-white dark:bg-[#1C261F] p-2.5 text-center">
                     <div className="flex items-center justify-center gap-1 text-[#95692D] dark:text-[#DBBC7B]">
@@ -245,7 +237,7 @@ export function Lobby({
                       <span className="text-base font-black tabular-nums">{progress.streak}</span>
                     </div>
                     <p className="text-[10px] font-semibold text-[#63716A] dark:text-[#A5B4A5] mt-0.5">
-                      Streak (Best {progress.bestStreak})
+                      {ui.streakLabel} ({ui.bestLabel} {progress.bestStreak})
                     </p>
                   </div>
 
@@ -254,7 +246,7 @@ export function Lobby({
                       {accuracy !== null ? `${accuracy}%` : '—'}
                     </p>
                     <p className="text-[10px] font-semibold text-[#63716A] dark:text-[#A5B4A5] mt-0.5">
-                      Accuracy ({progress.totalSolved})
+                      {ui.accuracyLabel} ({progress.totalSolved})
                     </p>
                   </div>
 
@@ -263,7 +255,7 @@ export function Lobby({
                       {solvedToday}/{dailyGoal}
                     </p>
                     <p className="text-[10px] font-semibold text-[#63716A] dark:text-[#A5B4A5] mt-0.5">
-                      Today ({dailyPct}%)
+                      {ui.todayGoalLabel} ({dailyPct}%)
                     </p>
                   </div>
                 </div>
@@ -276,19 +268,18 @@ export function Lobby({
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#63716A] dark:text-[#A5B4A5]">
-              Choose Training Mode
+              {ui.chooseModeHeading}
             </h2>
             <span className="text-xs font-medium text-[#63716A] dark:text-[#A5B4A5] tabular-nums">
-              {totalPuzzles.toLocaleString()} verified puzzles · {shardCount} rating shards
+              {ui.verifiedPuzzlesCount(totalPuzzles.toLocaleString(), shardCount)}
             </span>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-            {/* Mode 1: Rated Adaptive */}
             <button
               type="button"
               onClick={onPlayRated}
-              className="group text-left rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#236349] dark:hover:border-[#AAD4AD] bg-white dark:bg-[#1C261F] p-5 transition-all hover:shadow-md flex flex-col justify-between gap-4"
+              className="group text-start rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#236349] dark:hover:border-[#AAD4AD] bg-white dark:bg-[#1C261F] p-5 transition-all hover:shadow-md flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -300,26 +291,24 @@ export function Lobby({
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#202B27] dark:text-[#EEF3E9] group-hover:text-[#236349] dark:group-hover:text-[#AAD4AD] transition-colors">
-                    Rated Adaptive
+                  <h3 className="text-base font-extrabold text-[#202B27] dark:text-[#EEF3E9]">
+                    {ui.ratedArenaTitle}
                   </h3>
                   <p className="mt-1 text-xs text-[#52605A] dark:text-[#BECABE] leading-relaxed">
-                    Dynamic difficulty matched to your live tactical rating with streak tracking and
-                    instant Elo feedback.
+                    {ui.ratedArenaDesc}
                   </p>
                 </div>
               </div>
               <div className="flex items-center justify-between text-xs font-bold text-[#236349] dark:text-[#AAD4AD]">
-                <span>Start Rated Run</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                <span>{ui.startRatedRun}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </div>
             </button>
 
-            {/* Mode 2: Themes & Rating Lab */}
             <button
               type="button"
               onClick={onOpenThemes}
-              className="group text-left rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#236349] dark:hover:border-[#AAD4AD] bg-white dark:bg-[#1C261F] p-5 transition-all hover:shadow-md flex flex-col justify-between gap-4"
+              className="group text-start rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#236349] dark:hover:border-[#AAD4AD] bg-white dark:bg-[#1C261F] p-5 transition-all hover:shadow-md flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -327,30 +316,28 @@ export function Lobby({
                     <Target className="w-5 h-5" />
                   </span>
                   <span className="px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-[#EDF3E8] dark:bg-[#202B23] text-[#52605A] dark:text-[#BECABE]">
-                    25 Motifs
+                    {ui.motifsCountBadge}
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#202B27] dark:text-[#EEF3E9] group-hover:text-[#236349] dark:group-hover:text-[#AAD4AD] transition-colors">
-                    Themes &amp; Rating Lab
+                  <h3 className="text-base font-extrabold text-[#202B27] dark:text-[#EEF3E9]">
+                    {ui.themesArenaTitle}
                   </h3>
                   <p className="mt-1 text-xs text-[#52605A] dark:text-[#BECABE] leading-relaxed">
-                    Isolate forks, pins, sacrifices, smothered mates, or custom Elo bands to build
-                    pattern recognition fast.
+                    {ui.themesArenaDesc}
                   </p>
                 </div>
               </div>
               <div className="flex items-center justify-between text-xs font-bold text-[#236349] dark:text-[#AAD4AD]">
-                <span>Open Filter Lab</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                <span>{ui.openFilterLab}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </div>
             </button>
 
-            {/* Mode 3: Mistakes & Weaknesses */}
             <button
               type="button"
               onClick={onPlayMistakes}
-              className="group text-left rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#95692D] dark:hover:border-[#DBBC7B] bg-white dark:bg-[#1C261F] p-5 transition-all hover:shadow-md flex flex-col justify-between gap-4"
+              className="group text-start rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#95692D] dark:hover:border-[#DBBC7B] bg-white dark:bg-[#1C261F] p-5 transition-all hover:shadow-md flex flex-col justify-between gap-4"
             >
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
@@ -364,23 +351,23 @@ export function Lobby({
                         : 'bg-[#FAF3E7] dark:bg-[#202B23] text-[#95692D] dark:text-[#DBBC7B]'
                     }`}
                   >
-                    {mistakeCount > 0 ? `${mistakeCount} to review` : 'All clear'}
+                    {mistakeCount > 0 ? ui.toReviewBadge(mistakeCount) : ui.allClearBadge}
                   </span>
                 </div>
                 <div>
-                  <h3 className="text-base font-extrabold text-[#202B27] dark:text-[#EEF3E9] group-hover:text-[#95692D] dark:group-hover:text-[#DBBC7B] transition-colors">
-                    Mistake Review
+                  <h3 className="text-base font-extrabold text-[#202B27] dark:text-[#EEF3E9]">
+                    {ui.mistakesArenaTitle}
                   </h3>
                   <p className="mt-1 text-xs text-[#52605A] dark:text-[#BECABE] leading-relaxed">
                     {weakest
-                      ? `Your sharpest gain right now: ${getThemeLabel(weakest.id)} (${weakest.accuracy}% accuracy).`
-                      : 'Every missed puzzle lands here automatically so you can retry until it becomes instinct.'}
+                      ? ui.mistakesArenaFocus(getThemeLabel(weakest.id, lang), weakest.accuracy)
+                      : ui.mistakesArenaDescDefault}
                   </p>
                 </div>
               </div>
               <div className="flex items-center justify-between text-xs font-bold text-[#95692D] dark:text-[#DBBC7B]">
-                <span>{mistakeCount > 0 ? 'Drill Missed Puzzles' : 'View Review Queue'}</span>
-                <ArrowRight className="w-4 h-4 transition-transform group-hover:translate-x-1" />
+                <span>{mistakeCount > 0 ? ui.drillMissedCta : ui.viewQueueCta}</span>
+                <ArrowRight className="w-4 h-4 rtl:rotate-180" />
               </div>
             </button>
           </div>
@@ -391,14 +378,14 @@ export function Lobby({
           <div className="flex items-center justify-between">
             <h2 className="text-xs font-extrabold uppercase tracking-wider text-[#63716A] dark:text-[#A5B4A5] flex items-center gap-1.5">
               <Zap className="w-3.5 h-3.5 text-[#95692D] dark:text-[#DBBC7B]" />
-              Quick-Launch Drills
+              {ui.quickDrillsHeading}
             </h2>
             <button
               type="button"
               onClick={onOpenThemes}
               className="text-xs font-bold text-[#236349] dark:text-[#AAD4AD] hover:underline"
             >
-              All 25 themes →
+              {ui.allThemesLink}
             </button>
           </div>
 
@@ -414,12 +401,12 @@ export function Lobby({
                   key={drill.id}
                   type="button"
                   onClick={() => onPracticeTheme(drill.id)}
-                  title={getThemeDescription(drill.id)}
-                  className="group text-left rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#236349] dark:hover:border-[#AAD4AD] bg-white dark:bg-[#1C261F] hover:bg-[#EDF3E8]/55 dark:hover:bg-[#202B23] px-4 py-3.5 transition-all"
+                  title={getThemeDescription(drill.id, lang)}
+                  className="group text-start rounded-2xl border border-[#E2E6DE] dark:border-[#344237] hover:border-[#236349] dark:hover:border-[#AAD4AD] bg-white dark:bg-[#1C261F] hover:bg-[#EDF3E8]/55 dark:hover:bg-[#202B23] px-4 py-3.5 transition-all"
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[10px] font-bold uppercase tracking-wider text-[#4B8062] dark:text-[#AAD4AD]">
-                      {drill.tag}
+                      {ui.coachName}
                     </span>
                     {acc !== null ? (
                       <span className="text-[10px] font-bold tabular-nums text-[#95692D] dark:text-[#DBBC7B]">
@@ -431,8 +418,8 @@ export function Lobby({
                       </span>
                     ) : null}
                   </div>
-                  <p className="mt-1 text-sm font-bold text-[#202B27] dark:text-[#EEF3E9] group-hover:text-[#236349] dark:group-hover:text-[#AAD4AD] transition-colors truncate">
-                    {getThemeLabel(drill.id)}
+                  <p className="mt-1 text-sm font-bold text-[#202B27] dark:text-[#EEF3E9] truncate">
+                    {getThemeLabel(drill.id, lang)}
                   </p>
                 </button>
               );
@@ -455,9 +442,9 @@ export function Lobby({
                 <span style={{ backgroundColor: boardSwatch.light }} />
               </span>
               <span className="text-xs font-bold text-[#202B27] dark:text-[#EEF3E9]">
-                {boardSwatch.label} Board
+                {ui.boardFooterLabel(boardSwatch.label)}
               </span>
-              <Settings className="w-3.5 h-3.5 text-[#63716A] dark:text-[#A5B4A5]" />
+              <Palette className="w-3.5 h-3.5 text-[#236349] dark:text-[#AAD4AD]" />
             </button>
 
             <button
@@ -466,7 +453,7 @@ export function Lobby({
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold text-[#52605A] dark:text-[#BECABE] hover:bg-[#EDF3E8] dark:hover:bg-[#202B23] transition-colors"
             >
               <Layers className="w-3.5 h-3.5" />
-              Backup &amp; History
+              {ui.backupHistoryBtn}
             </button>
           </div>
 
@@ -477,7 +464,7 @@ export function Lobby({
             </span>
             <span>·</span>
             <a
-              href="https://github.com/mohammed-el-baraka/baraka.chess"
+              href="https://github.com/mohammed-el-baraka/barkok-chess"
               target="_blank"
               rel="noreferrer"
               className="font-semibold text-[#236349] dark:text-[#AAD4AD] hover:underline"

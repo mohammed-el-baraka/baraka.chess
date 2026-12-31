@@ -243,6 +243,13 @@
   filter: sepia(0.22) brightness(1.05) drop-shadow(0 1px 1.5px rgba(0, 0, 0, 0.3));
 }
 
+.piece-theme-emerald piece.white {
+  filter: hue-rotate(85deg) saturate(0.55) brightness(1.03) drop-shadow(0 1.5px 1.5px rgba(18, 56, 40, 0.34));
+}
+.piece-theme-emerald piece.black {
+  filter: sepia(0.35) hue-rotate(95deg) saturate(1.4) brightness(0.92) drop-shadow(0 1.5px 1.5px rgba(0, 0, 0, 0.38));
+}
+
 @keyframes board-wrong-shake {
   0%, 100% {
     transform: translateX(0);

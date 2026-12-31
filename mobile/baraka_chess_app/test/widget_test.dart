@@ -1,6 +1,9 @@
 import 'dart:convert';
+import 'package:baraka_chess_app/l10n/app_strings.dart';
 import 'package:baraka_chess_app/main.dart';
 import 'package:baraka_chess_app/models/puzzle.dart';
+import 'package:baraka_chess_app/services/ad_service.dart';
+import 'package:baraka_chess_app/services/barkok_coach.dart';
 import 'package:baraka_chess_app/services/chess_engine.dart';
 import 'package:baraka_chess_app/services/progress_storage.dart';
 import 'package:baraka_chess_app/services/puzzle_repository.dart';
@@ -150,13 +153,51 @@ void main() {
 
       final exported = exportProgressJson(missed.next);
       final parsed = jsonDecode(exported) as Map<String, dynamic>;
-      expect(parsed['app'], 'baraka.chess');
+      expect(parsed['app'], 'barkok.chess');
 
       final imported = validateImportedProgressJson(exported);
       expect(imported.ok, isTrue);
       expect(imported.progress!.rating, missed.next.rating);
       expect(imported.progress!.mistakeQueue.length, 1);
       expect(imported.progress!.settings.boardTheme, BoardThemeId.forest);
+    });
+
+    test('Coach Barkok diagnoses blunders in EN/FR/AR and AdService enforces 3 distinct puzzles', () async {
+      final timeline = computeSolutionTimeline(_operaMate);
+      final frStrings = const AppStrings(AppLanguage.fr);
+      final arStrings = const AppStrings(AppLanguage.ar);
+
+      final hintFr = BarkokCoach.buildStage1Hint(
+        currentFen: timeline[1].fen,
+        expectedMove: parseUciMove('b3b8')!,
+        themes: _operaMate.themes,
+        s: frStrings,
+      );
+      expect(hintFr.title, contains('Dame'));
+
+      final lessonAr = BarkokCoach.buildPostPuzzleLesson(
+        puzzle: _operaMate,
+        timeline: timeline,
+        s: arStrings,
+      );
+      expect(lessonAr.headline, contains('برقوق'));
+
+      // AdService: repeated mistakes on the SAME puzzle count as 1, not 3!
+      final ads = BarkokAdService(enablePlatformAds: false);
+      ads.recordPuzzleMistake('puz1', isAdFreeActive: false);
+      ads.recordPuzzleMistake('puz1', isAdFreeActive: false);
+      ads.recordPuzzleMistake('puz1', isAdFreeActive: false);
+      expect(ads.distinctMistakeCount, 1);
+      expect(ads.mistakesRemainingUntilAd, 2);
+
+      ads.recordPuzzleMistake('puz2', isAdFreeActive: false);
+      ads.recordPuzzleMistake('puz3', isAdFreeActive: false);
+      expect(ads.distinctMistakeCount, 3);
+      expect(ads.mistakesRemainingUntilAd, 0);
+
+      // Resets cleanly between puzzles
+      await ads.maybeShowInterstitialBetweenPuzzles(isAdFreeActive: false);
+      expect(ads.distinctMistakeCount, 0);
     });
   });
 
@@ -220,6 +261,7 @@ void main() {
     expect(find.textContaining('Themes'), findsWidgets);
     expect(find.textContaining('Mistakes'), findsWidgets);
     expect(find.text('Hint'), findsOneWidget);
+    expect(find.text('Teach'), findsOneWidget);
     expect(find.text('Retry'), findsOneWidget);
   });
 }

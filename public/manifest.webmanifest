@@ -1,7 +1,7 @@
 {
-  "name": "baraka.chess — Chess Tactics & Puzzle Trainer",
-  "short_name": "baraka.chess",
-  "description": "Adaptive Chess Tactics & Puzzle Trainer built with Forest Green & Warm Ivory design and the open Lichess puzzle format.",
+  "name": "Barkok Chess — Puzzles & Tactical Coach",
+  "short_name": "Barkok Chess",
+  "description": "12,201 Stockfish-verified chess puzzles with Coach Barkok lessons in English, French, and Arabic.",
   "start_url": "./",
   "display": "standalone",
   "background_color": "#151C18",

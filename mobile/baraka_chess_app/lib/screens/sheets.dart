@@ -1,19 +1,23 @@
 import 'dart:math' as math;
+import 'package:dartchess/dartchess.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../data/theme_catalog.dart';
+import '../l10n/app_strings.dart';
 import '../models/puzzle.dart';
 import '../services/progress_storage.dart';
 import '../state/puzzle_controller.dart';
 import '../theme/app_theme.dart';
-import '../widgets/brand_logo.dart';
+import '../widgets/barkok_mascot.dart';
 
-const String kBarakaWebUrl = 'https://mohammed-el-baraka.github.io/baraka.chess/';
+const String kBarkokWebUrl = 'https://mohammed-el-baraka.github.io/barkok-chess/';
+const String kBarkokPrivacyUrl =
+    'https://mohammed-el-baraka.github.io/barkok-chess/privacy-policy.html';
 const String kLichessPuzzlesUrl = 'https://database.lichess.org/#puzzles';
 
 // =========================================================================
-// 1. Theme & Rating Filter Sheet
+// 1. Theme & Rating Filter Sheet (Localized EN / FR / AR)
 // =========================================================================
 void showFilterSheet(BuildContext context, PuzzleController controller) {
   showModalBottomSheet<void>(
@@ -51,17 +55,22 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
   @override
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
+    final s = widget.controller.strings;
     final manifest = widget.controller.manifest;
-    final minBound =
-        manifest != null ? ((manifest.ratingMin ~/ 50) * 50).toDouble().clamp(400.0, 2000.0) : 600.0;
-    final maxBound =
-        manifest != null ? (((manifest.ratingMax + 49) ~/ 50) * 50).toDouble().clamp(1200.0, 3200.0) : 2400.0;
+    final minBound = manifest != null
+        ? ((manifest.ratingMin ~/ 50) * 50).toDouble().clamp(400.0, 2000.0)
+        : 600.0;
+    final maxBound = manifest != null
+        ? (((manifest.ratingMax + 49) ~/ 50) * 50)
+            .toDouble()
+            .clamp(1200.0, 3200.0)
+        : 2650.0;
 
     final start = _minRating.clamp(minBound, maxBound - 50);
     final end = _maxRating.clamp(start + 50, maxBound);
 
-    final availableThemes = manifest?.themes.keys.toSet() ??
-        kThemeCatalog.map((t) => t.id).toSet();
+    final availableThemes =
+        manifest?.themes.keys.toSet() ?? kThemeCatalog.map((t) => t.id).toSet();
 
     return DraggableScrollableSheet(
       initialChildSize: 0.85,
@@ -72,7 +81,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
         children: [
           _SheetHeader(
             icon: Icons.filter_list_rounded,
-            title: 'Themes & Rating Filter',
+            title: s.themesArenaTitle,
             onClose: () => Navigator.pop(context),
           ),
           Expanded(
@@ -81,11 +90,11 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
               padding: const EdgeInsets.all(16),
               children: [
                 Text(
-                  'RATING RANGE: ${start.round()} – ${end.round()}',
+                  'ELO: ${start.round()} – ${end.round()}',
                   style: TextStyle(
-                    fontSize: 11.5,
+                    fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    letterSpacing: 0.6,
+                    letterSpacing: 0.5,
                     color: cs.primary,
                   ),
                 ),
@@ -104,7 +113,15 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Unseen puzzles only', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  title: Text(
+                    s.isAr
+                        ? 'الألغاز غير المحلولة فقط'
+                        : (s.isFr
+                            ? 'Problèmes non vus uniquement'
+                            : 'Unseen puzzles only'),
+                    style: const TextStyle(
+                        fontSize: 13.5, fontWeight: FontWeight.w600),
+                  ),
                   value: _unseenOnly,
                   onChanged: (v) => setState(() => _unseenOnly = v),
                 ),
@@ -113,7 +130,7 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'TACTICAL THEMES${_themes.isNotEmpty ? ' (${_themes.length})' : ''}',
+                      '${s.themesLabel.toUpperCase()}${_themes.isNotEmpty ? ' (${_themes.length})' : ''}',
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -124,7 +141,10 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                     if (_themes.isNotEmpty)
                       TextButton(
                         onPressed: () => setState(() => _themes.clear()),
-                        child: const Text('Clear all', style: TextStyle(fontSize: 12)),
+                        child: Text(
+                          s.isAr ? 'مسح الكل' : (s.isFr ? 'Effacer' : 'Clear all'),
+                          style: const TextStyle(fontSize: 12),
+                        ),
                       ),
                   ],
                 ),
@@ -132,7 +152,9 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                 for (final category in kThemeCategories) ...[
                   () {
                     final items = kThemeCatalog
-                        .where((t) => t.category == category && availableThemes.contains(t.id))
+                        .where((t) =>
+                            t.category == category &&
+                            availableThemes.contains(t.id))
                         .toList();
                     if (items.isEmpty) return const SizedBox.shrink();
                     return Padding(
@@ -141,8 +163,9 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            category,
-                            style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
+                            s.categoryLabel(category),
+                            style: const TextStyle(
+                                fontSize: 12.5, fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 8),
                           Wrap(
@@ -151,10 +174,11 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                             children: items.map((item) {
                               final selected = _themes.contains(item.id);
                               final count = manifest?.themes[item.id];
+                              final label = s.motif(item.id).label;
                               return FilterChip(
                                 selected: selected,
                                 label: Text(
-                                  count != null ? '${item.label} ($count)' : item.label,
+                                  count != null ? '$label ($count)' : label,
                                   style: const TextStyle(fontSize: 12),
                                 ),
                                 onSelected: (on) {
@@ -193,7 +217,12 @@ class _FilterSheetBodyState extends State<_FilterSheetBody> {
                   );
                   Navigator.pop(context);
                 },
-                child: const Text('Start Practicing', style: TextStyle(fontWeight: FontWeight.w700)),
+                child: Text(
+                  s.isAr
+                      ? 'ابدأ التدريب'
+                      : (s.isFr ? 'Commencer' : 'Start Practicing'),
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ),
@@ -215,6 +244,7 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
       listenable: controller,
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
+        final s = controller.strings;
         final progress = controller.progress;
         final weakest = getWeakestThemes(progress);
 
@@ -228,7 +258,7 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
               _SheetHeader(
                 icon: Icons.replay_rounded,
                 iconColor: BarakaColors.error,
-                title: 'Mistakes & Weaknesses',
+                title: s.mistakesArenaTitle,
                 onClose: () => Navigator.pop(context),
               ),
               Expanded(
@@ -236,34 +266,15 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
                   controller: scrollController,
                   padding: const EdgeInsets.all(16),
                   children: [
-                    Text(
-                      'WEAKEST TACTICAL THEMES',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    if (weakest.isEmpty)
-                      Card(
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Text(
-                            'Solve more puzzles to surface themes where your accuracy is lowest.',
-                            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
-                          ),
-                        ),
-                      )
-                    else
+                    if (weakest.isNotEmpty) ...[
                       ...weakest.map(
                         (item) => Card(
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             title: Text(
-                              getThemeLabel(item.theme),
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                              s.motif(item.theme).label,
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.w700),
                             ),
                             subtitle: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,8 +288,10 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
                                 ),
                                 const SizedBox(height: 4),
                                 Text(
-                                  '${item.accuracy}% accuracy (${item.solved}/${item.solved + item.failed})',
-                                  style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                                  '${item.accuracy}% (${item.solved}/${item.solved + item.failed})',
+                                  style: TextStyle(
+                                      fontSize: 11.5,
+                                      color: cs.onSurfaceVariant),
                                 ),
                               ],
                             ),
@@ -287,28 +300,31 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
                                 controller.practiceTheme(item.theme);
                                 Navigator.pop(context);
                               },
-                              child: const Text('Train'),
+                              child: Text(s.isAr ? 'تدرّب' : 'Train'),
                             ),
                           ),
                         ),
                       ),
-                    const SizedBox(height: 16),
+                      const SizedBox(height: 14),
+                    ],
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          'REVIEW QUEUE (${progress.mistakeQueue.length})',
+                          '${s.mistakesArenaTitle.toUpperCase()} (${progress.mistakeQueue.length})',
                           style: TextStyle(
                             fontSize: 11.5,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 0.6,
                             color: cs.onSurfaceVariant,
                           ),
                         ),
                         if (progress.mistakeQueue.isNotEmpty)
                           TextButton(
                             onPressed: controller.clearMistakeQueue,
-                            child: const Text('Clear', style: TextStyle(color: BarakaColors.error)),
+                            child: Text(
+                              s.isAr ? 'مسح' : (s.isFr ? 'Vider' : 'Clear'),
+                              style: const TextStyle(color: BarakaColors.error),
+                            ),
                           ),
                       ],
                     ),
@@ -318,8 +334,9 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
                         child: Padding(
                           padding: const EdgeInsets.all(16),
                           child: Text(
-                            'No missed puzzles waiting! Any puzzle you miss or reveal is queued here until solved cleanly.',
-                            style: TextStyle(fontSize: 12.5, color: cs.onSurfaceVariant),
+                            s.mistakesArenaDefault,
+                            style: TextStyle(
+                                fontSize: 12.5, color: cs.onSurfaceVariant),
                           ),
                         ),
                       )
@@ -329,12 +346,17 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
                           margin: const EdgeInsets.only(bottom: 8),
                           child: ListTile(
                             title: Text(
-                              '#${item.puzzleId} · Rating ${item.rating}',
-                              style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                              '#${item.puzzleId} · Elo ${item.rating}',
+                              style: const TextStyle(
+                                  fontSize: 13.5, fontWeight: FontWeight.w700),
                             ),
                             subtitle: Text(
-                              item.themes.take(3).map(getThemeLabel).join(' · '),
-                              style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                              item.themes
+                                  .take(3)
+                                  .map((t) => s.motif(t).label)
+                                  .join(' · '),
+                              style: TextStyle(
+                                  fontSize: 11.5, color: cs.onSurfaceVariant),
                             ),
                             trailing: FilledButton(
                               onPressed: () {
@@ -344,7 +366,7 @@ void showMistakesSheet(BuildContext context, PuzzleController controller) {
                                 );
                                 Navigator.pop(context);
                               },
-                              child: const Text('Retry'),
+                              child: Text(s.retryBtn),
                             ),
                           ),
                         ),
@@ -399,7 +421,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Copied to your clipboard! Compatible with baraka.chess web & Android.',
+                  'Copied to your clipboard! Compatible with Barkok Chess web & Android.',
                   style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
                 ),
                 const SizedBox(height: 10),
@@ -434,7 +456,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               const Text(
-                'Paste a baraka.chess JSON backup below:',
+                'Paste a Barkok Chess JSON backup below:',
                 style: TextStyle(fontSize: 12.5),
               ),
               const SizedBox(height: 8),
@@ -443,7 +465,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                 maxLines: 6,
                 style: const TextStyle(fontFamily: 'monospace', fontSize: 11.5),
                 decoration: InputDecoration(
-                  hintText: '{"app":"baraka.chess","progress":{...}}',
+                  hintText: '{"app":"barkok.chess","progress":{...}}',
                   border: const OutlineInputBorder(),
                   errorText: err,
                 ),
@@ -487,6 +509,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
       listenable: widget.controller,
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
+        final s = widget.controller.strings;
         final p = widget.controller.progress;
         final total = p.totalSolved + p.totalFailed;
         final acc = total > 0 ? ((p.totalSolved / total) * 100).round() : 0;
@@ -505,7 +528,7 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
             children: [
               _SheetHeader(
                 icon: Icons.bar_chart_rounded,
-                title: 'Progress & Backup',
+                title: s.statsBtn,
                 onClose: () => Navigator.pop(context),
               ),
               Expanded(
@@ -521,10 +544,22 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                       crossAxisSpacing: 8,
                       childAspectRatio: 2.1,
                       children: [
-                        _KpiTile(label: 'Rating', value: '${p.rating}', color: cs.primary),
-                        _KpiTile(label: 'Accuracy', value: '$acc%', color: BarakaColors.success),
-                        _KpiTile(label: 'Best Streak', value: '${p.bestStreak}', color: BarakaColors.goldFor(context)),
-                        _KpiTile(label: 'Solved', value: '${p.totalSolved}', color: cs.primary),
+                        _KpiTile(
+                            label: 'Elo',
+                            value: '${p.rating}',
+                            color: cs.primary),
+                        _KpiTile(
+                            label: 'Accuracy',
+                            value: '$acc%',
+                            color: BarakaColors.success),
+                        _KpiTile(
+                            label: 'Best Streak',
+                            value: '${p.bestStreak}',
+                            color: BarakaColors.goldFor(context)),
+                        _KpiTile(
+                            label: 'Solved',
+                            value: '${p.totalSolved}',
+                            color: cs.primary),
                       ],
                     ),
                     const SizedBox(height: 12),
@@ -535,8 +570,11 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              'Rated Progression (${p.ratingHistory.length} puzzles)',
-                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: cs.onSurfaceVariant),
+                              'Elo History (${p.ratingHistory.length})',
+                              style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: cs.onSurfaceVariant),
                             ),
                             const SizedBox(height: 10),
                             SizedBox(
@@ -546,7 +584,9 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                                 painter: _SparklinePainter(
                                   values: p.ratingHistory.isEmpty
                                       ? [p.rating]
-                                      : p.ratingHistory.map((e) => e.rating).toList(),
+                                      : p.ratingHistory
+                                          .map((e) => e.rating)
+                                          .toList(),
                                   color: cs.primary,
                                 ),
                               ),
@@ -556,16 +596,6 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                       ),
                     ),
                     const SizedBox(height: 14),
-                    Text(
-                      'LOCAL BACKUP (JSON)',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,
@@ -582,12 +612,15 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                         ),
                         if (!_confirmReset)
                           TextButton(
-                            onPressed: () => setState(() => _confirmReset = true),
-                            child: const Text('Reset', style: TextStyle(color: BarakaColors.error)),
+                            onPressed: () =>
+                                setState(() => _confirmReset = true),
+                            child: const Text('Reset',
+                                style: TextStyle(color: BarakaColors.error)),
                           )
                         else
                           FilledButton(
-                            style: FilledButton.styleFrom(backgroundColor: BarakaColors.error),
+                            style: FilledButton.styleFrom(
+                                backgroundColor: BarakaColors.error),
                             onPressed: () {
                               widget.controller.resetProgress();
                               setState(() => _confirmReset = false);
@@ -598,26 +631,18 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                     ),
                     if (themeEntries.isNotEmpty) ...[
                       const SizedBox(height: 18),
-                      Text(
-                        'THEME ACCURACY',
-                        style: TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: 0.6,
-                          color: cs.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 8),
                       ...themeEntries.map(
                         (e) => Padding(
                           padding: const EdgeInsets.only(bottom: 8),
                           child: Row(
                             children: [
                               SizedBox(
-                                width: 120,
+                                width: 125,
                                 child: Text(
-                                  getThemeLabel(e.key),
-                                  style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600),
+                                  s.motif(e.key).label,
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
@@ -636,7 +661,8 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
                               const SizedBox(width: 8),
                               Text(
                                 '${e.value.accuracy}% (${e.value.solved}/${e.value.total})',
-                                style: TextStyle(fontSize: 11.5, color: cs.onSurfaceVariant),
+                                style: TextStyle(
+                                    fontSize: 11.5, color: cs.onSurfaceVariant),
                               ),
                             ],
                           ),
@@ -655,7 +681,8 @@ class _StatsSheetBodyState extends State<_StatsSheetBody> {
 }
 
 // =========================================================================
-// 4. Settings Sheet (M3 Theme, 6 Boards w/ Amethyst Default, Audio/Haptics, Shard URL)
+// 4. Settings Sheet — FIXED Visual 4x4 Board Chooser + LIVE Piece Graphics,
+//    EN / FR / AR Language Picker, Daily 3-Puzzle Notifications, Ad-Free Shield
 // =========================================================================
 void showSettingsSheet(BuildContext context, PuzzleController controller) {
   showModalBottomSheet<void>(
@@ -697,57 +724,101 @@ class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
       listenable: widget.controller,
       builder: (context, _) {
         final cs = Theme.of(context).colorScheme;
+        final str = widget.controller.strings;
         final s = widget.controller.progress.settings;
         final mf = widget.controller.manifest;
+        final activePalette = paletteForId(s.boardTheme);
+        final gold = BarakaColors.goldFor(context);
 
         return DraggableScrollableSheet(
-          initialChildSize: 0.88,
-          maxChildSize: 0.95,
-          minChildSize: 0.5,
+          initialChildSize: 0.90,
+          maxChildSize: 0.96,
+          minChildSize: 0.55,
           expand: false,
           builder: (context, scrollController) => Column(
             children: [
               _SheetHeader(
-                icon: Icons.tune_rounded,
-                title: 'Board & App Settings',
+                icon: Icons.palette_rounded,
+                title: str.settingsSheetTitle,
                 onClose: () => Navigator.pop(context),
               ),
               Expanded(
                 child: ListView(
                   controller: scrollController,
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
                   children: [
-                    // Appearance Dark / Light
+                    // 1. Language Switcher (English · Français · العربية)
+                    Text(
+                      str.languageHeading,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    SizedBox(
+                      width: double.infinity,
+                      child: SegmentedButton<AppLanguage>(
+                        showSelectedIcon: false,
+                        segments: AppLanguage.values
+                            .map(
+                              (lang) => ButtonSegment<AppLanguage>(
+                                value: lang,
+                                label: Text(
+                                  lang.displayName,
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w700),
+                                ),
+                              ),
+                            )
+                            .toList(),
+                        selected: {widget.controller.language},
+                        onSelectionChanged: (sel) =>
+                            widget.controller.setLanguage(sel.first),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    // 2. Dark / Light Appearance
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        const Text('Theme Mode', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                        Text(
+                          str.themeModeLabel,
+                          style: const TextStyle(
+                              fontWeight: FontWeight.w700, fontSize: 13.5),
+                        ),
                         SegmentedButton<AppThemePreference>(
                           showSelectedIcon: false,
-                          segments: const [
+                          segments: [
                             ButtonSegment(
                               value: AppThemePreference.dark,
-                              icon: Icon(Icons.dark_mode_rounded, size: 16),
-                              label: Text('Dark'),
+                              icon: const Icon(Icons.dark_mode_rounded, size: 16),
+                              label: Text(str.darkLabel),
                             ),
                             ButtonSegment(
                               value: AppThemePreference.light,
-                              icon: Icon(Icons.light_mode_rounded, size: 16),
-                              label: Text('Light'),
+                              icon:
+                                  const Icon(Icons.light_mode_rounded, size: 16),
+                              label: Text(str.lightLabel),
                             ),
                           ],
                           selected: {s.themeMode},
-                          onSelectionChanged: (sel) => widget.controller.updateSettings(
+                          onSelectionChanged: (sel) =>
+                              widget.controller.updateSettings(
                             s.copyWith(themeMode: sel.first),
                           ),
                         ),
                       ],
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 20),
 
-                    // Board Themes (Amethyst Default + 5 Classics)
+                    // 3. FIXED Visual 4x4 Chessboard Palette Chooser (zero clipping!)
                     Text(
-                      'BOARD PALETTE',
+                      str.boardPaletteHeading,
                       style: TextStyle(
                         fontSize: 11.5,
                         fontWeight: FontWeight.w800,
@@ -756,148 +827,433 @@ class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
                       ),
                     ),
                     const SizedBox(height: 10),
-                    GridView.count(
-                      shrinkWrap: true,
-                      physics: const NeverScrollableScrollPhysics(),
-                      crossAxisCount: 3,
-                      crossAxisSpacing: 8,
-                      mainAxisSpacing: 8,
-                      childAspectRatio: 1.35,
-                      children: kBoardPalettes.map((p) {
-                        final active = s.boardTheme == p.id;
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(14),
-                          onTap: () => widget.controller.updateSettings(
-                            s.copyWith(boardTheme: p.id),
-                          ),
-                          child: Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: active ? cs.primaryContainer : cs.surfaceContainerHigh,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: active ? cs.primary : cs.outlineVariant,
-                                width: active ? 2 : 1,
-                              ),
-                            ),
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                SizedBox(
-                                  width: 34,
-                                  height: 34,
-                                  child: ClipRRect(
-                                    borderRadius: BorderRadius.circular(6),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final tileWidth = (constraints.maxWidth - 16) / 3;
+                        return Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: kBoardPalettes.map((p) {
+                            final active = s.boardTheme == p.id;
+                            return SizedBox(
+                              width: tileWidth,
+                              child: Material(
+                                color: active
+                                    ? cs.primaryContainer
+                                    : cs.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(14),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(14),
+                                  onTap: () => widget.controller.updateSettings(
+                                    s.copyWith(boardTheme: p.id),
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        vertical: 10, horizontal: 6),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(14),
+                                      border: Border.all(
+                                        color: active
+                                            ? cs.primary
+                                            : cs.outlineVariant,
+                                        width: active ? 2.2 : 1,
+                                      ),
+                                    ),
                                     child: Column(
+                                      mainAxisSize: MainAxisSize.min,
                                       children: [
-                                        Expanded(
-                                          child: Row(
-                                            children: [
-                                              Expanded(child: ColoredBox(color: p.light)),
-                                              Expanded(child: ColoredBox(color: p.dark)),
-                                            ],
-                                          ),
+                                        _Mini4x4BoardSwatch(
+                                          light: p.light,
+                                          dark: p.dark,
+                                          active: active,
                                         ),
-                                        Expanded(
-                                          child: Row(
-                                            children: [
-                                              Expanded(child: ColoredBox(color: p.dark)),
-                                              Expanded(child: ColoredBox(color: p.light)),
-                                            ],
+                                        const SizedBox(height: 7),
+                                        Text(
+                                          str.boardPaletteName(p.id.name),
+                                          style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: active
+                                                ? FontWeight.w800
+                                                : FontWeight.w600,
+                                            color: cs.onSurface,
                                           ),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
                                         ),
                                       ],
                                     ),
                                   ),
                                 ),
-                                const SizedBox(height: 6),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 22),
+
+                    // 4. FIXED Visual Chess Piece Style Chooser — Renders ACTUAL Chess Pieces!
+                    Text(
+                      str.pieceStyleHeading,
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.6,
+                        color: cs.onSurfaceVariant,
+                      ),
+                    ),
+                    const SizedBox(height: 10),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cardWidth = (constraints.maxWidth - 10) / 2;
+                        return Wrap(
+                          spacing: 10,
+                          runSpacing: 10,
+                          children: PieceThemeId.values.map((pieceId) {
+                            final active = s.pieceTheme == pieceId;
+                            final assets = pieceAssetsForId(pieceId);
+                            return SizedBox(
+                              width: cardWidth,
+                              child: Material(
+                                color: active
+                                    ? cs.primaryContainer
+                                    : cs.surfaceContainerHigh,
+                                borderRadius: BorderRadius.circular(16),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(16),
+                                  onTap: () => widget.controller.updateSettings(
+                                    s.copyWith(pieceTheme: pieceId),
+                                  ),
+                                  child: Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: active
+                                            ? cs.primary
+                                            : cs.outlineVariant,
+                                        width: active ? 2.2 : 1,
+                                      ),
+                                    ),
+                                    child: Column(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        // 3 Real Chess Pieces (White King, White Knight, Black Queen)
+                                        // rendered directly on the active board palette squares!
+                                        ClipRRect(
+                                          borderRadius:
+                                              BorderRadius.circular(9),
+                                          child: Container(
+                                            height: 46,
+                                            decoration: BoxDecoration(
+                                              border: Border.all(
+                                                color: Colors.black
+                                                    .withValues(alpha: 0.15),
+                                              ),
+                                            ),
+                                            child: Row(
+                                              children: [
+                                                Expanded(
+                                                  child: ColoredBox(
+                                                    color: activePalette.dark,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              4),
+                                                      child: Image(
+                                                        image: assets[PieceKind
+                                                            .whiteKing]!,
+                                                        fit: BoxFit.contain,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: ColoredBox(
+                                                    color: activePalette.light,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              4),
+                                                      child: Image(
+                                                        image: assets[PieceKind
+                                                            .whiteKnight]!,
+                                                        fit: BoxFit.contain,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                                Expanded(
+                                                  child: ColoredBox(
+                                                    color: activePalette.dark,
+                                                    child: Padding(
+                                                      padding:
+                                                          const EdgeInsets.all(
+                                                              4),
+                                                      child: Image(
+                                                        image: assets[PieceKind
+                                                            .blackQueen]!,
+                                                        fit: BoxFit.contain,
+                                                      ),
+                                                    ),
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                        const SizedBox(height: 7),
+                                        Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          children: [
+                                            if (active) ...[
+                                              Icon(Icons.check_circle_rounded,
+                                                  size: 14, color: cs.primary),
+                                              const SizedBox(width: 4),
+                                            ],
+                                            Flexible(
+                                              child: Text(
+                                                str.pieceSetName(pieceId.name),
+                                                style: TextStyle(
+                                                  fontSize: 12,
+                                                  fontWeight: active
+                                                      ? FontWeight.w800
+                                                      : FontWeight.w600,
+                                                  color: cs.onSurface,
+                                                ),
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          }).toList(),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 20),
+
+                    // 5. Duolingo-Style Coach Barkok Daily 3-Puzzle Notifications
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cs.primaryContainer.withValues(alpha: 0.45),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: cs.primary.withValues(alpha: 0.3),
+                        ),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          SwitchListTile(
+                            contentPadding: EdgeInsets.zero,
+                            secondary: const BarkokMascot(
+                              mood: BarkokMood.happy,
+                              size: 36,
+                            ),
+                            title: Text(
+                              str.dailyNotificationsTitle,
+                              style: const TextStyle(
+                                  fontSize: 13, fontWeight: FontWeight.w800),
+                            ),
+                            subtitle: Text(
+                              str.dailyNotificationsSubtitle,
+                              style: const TextStyle(fontSize: 11.5),
+                            ),
+                            value: s.notificationsEnabled,
+                            onChanged: (v) => widget.controller.updateSettings(
+                              s.copyWith(notificationsEnabled: v),
+                            ),
+                          ),
+                          if (s.notificationsEnabled)
+                            Align(
+                              alignment: AlignmentDirectional.centerEnd,
+                              child: OutlinedButton.icon(
+                                onPressed: () {
+                                  widget.controller.triggerTestNotification();
+                                  ScaffoldMessenger.of(context).showSnackBar(
+                                    SnackBar(
+                                      content: Text(str.testNotificationBtn),
+                                      duration: const Duration(seconds: 2),
+                                    ),
+                                  );
+                                },
+                                icon: const Icon(
+                                    Icons.notifications_active_outlined,
+                                    size: 16),
+                                label: Text(
+                                  str.testNotificationBtn,
+                                  style: const TextStyle(fontSize: 11.5),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+
+                    // 6. Voluntary 24h Ad-Free Shield (High-Retention Rewarded Ad Option!)
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: cs.surfaceContainerHigh,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: gold.withValues(alpha: 0.35)),
+                      ),
+                      child: Row(
+                        children: [
+                          Icon(Icons.shield_rounded, color: gold, size: 24),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
                                 Text(
-                                  p.label,
-                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+                                  s.isAdFreeActive
+                                      ? (str.isAr
+                                          ? 'درع بدون إعلانات مفعّل (24 ساعة)!'
+                                          : (str.isFr
+                                              ? 'Bouclier Sans Pub actif (24h) !'
+                                              : '24h Ad-Free Shield Active!'))
+                                      : (str.isAr
+                                          ? 'تدرّب 24 ساعة بدون أي إعلانات'
+                                          : (str.isFr
+                                              ? '24h sans aucune publicité'
+                                              : 'Unlock 24h Ad-Free Training')),
+                                  style: const TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w800),
+                                ),
+                                Text(
+                                  str.isAr
+                                      ? 'الإعلانات تظهر فقط بعد 3 أخطاء في ألغاز مختلفة — أو شاهد إعلاناً واحداً لإلغائها 24 ساعة.'
+                                      : (str.isFr
+                                          ? 'Pub uniquement après 3 erreurs distinctes — ou regardez 1 vidéo pour 24h sans pub.'
+                                          : 'Ads only appear after 3 missed puzzles — or watch 1 short clip for 24h ad-free.'),
+                                  style: TextStyle(
+                                      fontSize: 11, color: cs.onSurfaceVariant),
                                 ),
                               ],
                             ),
                           ),
-                        );
-                      }).toList(),
-                    ),
-                    const SizedBox(height: 16),
-
-                    // Piece Set
-                    Text(
-                      'PIECE STYLE',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: cs.onSurfaceVariant,
+                          if (!s.isAdFreeActive)
+                            FilledButton.tonal(
+                              onPressed: () async {
+                                final ok = await widget.controller
+                                    .unlock24hAdFreeViaRewardedVideo();
+                                if (!context.mounted) return;
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                    content: Text(
+                                      ok
+                                          ? '24-hour Ad-Free Shield unlocked!'
+                                          : 'Ad not ready right now (enjoy interruption-free offline play!).',
+                                    ),
+                                  ),
+                                );
+                              },
+                              child: Text(
+                                str.isAr ? 'تفعيل' : '24h Free',
+                                style: const TextStyle(
+                                    fontSize: 11.5,
+                                    fontWeight: FontWeight.w800),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 8),
-                    SegmentedButton<PieceThemeId>(
-                      showSelectedIcon: false,
-                      segments: const [
-                        ButtonSegment(value: PieceThemeId.cburnett, label: Text('Staunton')),
-                        ButtonSegment(value: PieceThemeId.merida, label: Text('Merida')),
-                        ButtonSegment(value: PieceThemeId.alpha, label: Text('Alpha')),
-                      ],
-                      selected: {s.pieceTheme},
-                      onSelectionChanged: (sel) => widget.controller.updateSettings(
-                        s.copyWith(pieceTheme: sel.first),
-                      ),
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(height: 12),
 
-                    // Gameplay & Audio/Haptics Toggles
+                    // 7. Gameplay & Audio/Haptics Toggles
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Sound effects', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Subtle synthesized move, check, and solve tones', style: TextStyle(fontSize: 11.5)),
+                      title: Text(
+                        str.isAr
+                            ? 'المؤثرات الصوتية'
+                            : (str.isFr ? 'Effets sonores' : 'Sound effects'),
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
                       value: s.soundEnabled,
-                      onChanged: (v) => widget.controller.updateSettings(s.copyWith(soundEnabled: v)),
+                      onChanged: (v) => widget.controller
+                          .updateSettings(s.copyWith(soundEnabled: v)),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Haptic feedback', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                      subtitle: const Text('Tactile response on moves, captures, and errors', style: TextStyle(fontSize: 11.5)),
+                      title: Text(
+                        str.isAr
+                            ? 'اهتزاز اللمس (Haptics)'
+                            : (str.isFr
+                                ? 'Retour haptique'
+                                : 'Haptic feedback'),
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
                       value: s.hapticsEnabled,
-                      onChanged: (v) => widget.controller.updateSettings(s.copyWith(hapticsEnabled: v)),
+                      onChanged: (v) => widget.controller
+                          .updateSettings(s.copyWith(hapticsEnabled: v)),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Auto-advance on solve', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      title: Text(
+                        str.isAr
+                            ? 'الانتقال التلقائي للغز التالي'
+                            : (str.isFr
+                                ? 'Passage automatique au suivant'
+                                : 'Auto-advance on solve'),
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
                       value: s.autoAdvance,
-                      onChanged: (v) => widget.controller.updateSettings(s.copyWith(autoAdvance: v)),
+                      onChanged: (v) => widget.controller
+                          .updateSettings(s.copyWith(autoAdvance: v)),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Show puzzle objective', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      title: Text(
+                        str.isAr
+                            ? 'إظهار هدف اللغز التكتيكي'
+                            : (str.isFr
+                                ? 'Afficher l’objectif tactique'
+                                : 'Show puzzle objective'),
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
                       value: s.showObjectiveHint,
-                      onChanged: (v) => widget.controller.updateSettings(s.copyWith(showObjectiveHint: v)),
+                      onChanged: (v) => widget.controller
+                          .updateSettings(s.copyWith(showObjectiveHint: v)),
                     ),
                     SwitchListTile(
                       contentPadding: EdgeInsets.zero,
-                      title: const Text('Show board coordinates', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                      title: Text(
+                        str.isAr
+                            ? 'إظهار إحداثيات الرقعة'
+                            : (str.isFr
+                                ? 'Coordonnées de l’échiquier'
+                                : 'Show board coordinates'),
+                        style: const TextStyle(
+                            fontSize: 13.5, fontWeight: FontWeight.w600),
+                      ),
                       value: s.showCoordinates,
-                      onChanged: (v) => widget.controller.updateSettings(s.copyWith(showCoordinates: v)),
+                      onChanged: (v) => widget.controller
+                          .updateSettings(s.copyWith(showCoordinates: v)),
                     ),
-                    const Divider(height: 28),
+                    const Divider(height: 26),
 
                     // Dataset Info & Optional External Shard URL
-                    Text(
-                      'OFFLINE & EXTERNAL PUZZLE SHARDS',
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.6,
-                        color: cs.onSurfaceVariant,
-                      ),
-                    ),
-                    const SizedBox(height: 8),
                     if (mf != null)
                       Text(
-                        '${mf.totalPuzzles} puzzles indexed across ${mf.shards.length} shards (${widget.controller.loadedShardIds.length} loaded in memory)',
-                        style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                        '${mf.totalPuzzles} Stockfish-verified puzzles · ${mf.shards.length} shards (${widget.controller.loadedShardIds.length} active in RAM)',
+                        style:
+                            TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
                       ),
                     const SizedBox(height: 10),
                     Row(
@@ -911,7 +1267,6 @@ class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
                               isDense: true,
                               border: OutlineInputBorder(),
                               labelText: 'External Shard Base URL (optional)',
-                              hintText: 'Leave empty for bundled offline puzzles',
                             ),
                           ),
                         ),
@@ -919,7 +1274,8 @@ class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
                         FilledButton(
                           onPressed: () {
                             widget.controller.updateSettings(
-                              s.copyWith(customPuzzleBaseUrl: _urlCtrl.text.trim()),
+                              s.copyWith(
+                                  customPuzzleBaseUrl: _urlCtrl.text.trim()),
                             );
                             Navigator.pop(context);
                           },
@@ -938,11 +1294,63 @@ class _SettingsSheetBodyState extends State<_SettingsSheetBody> {
   }
 }
 
+/// Crisp 4x4 mini chessboard preview widget with high-contrast border
+class _Mini4x4BoardSwatch extends StatelessWidget {
+  const _Mini4x4BoardSwatch({
+    required this.light,
+    required this.dark,
+    required this.active,
+  });
+
+  final Color light;
+  final Color dark;
+  final bool active;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 46,
+      height: 46,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color: Colors.black.withValues(alpha: 0.22),
+          width: 1,
+        ),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(7),
+        child: Column(
+          children: List.generate(
+            4,
+            (r) => Expanded(
+              child: Row(
+                children: List.generate(4, (c) {
+                  final isLight = (r + c) % 2 == 0;
+                  final isHighlight = active && (r == 1 && c == 2);
+                  return Expanded(
+                    child: ColoredBox(
+                      color: isHighlight
+                          ? const Color(0xFFDBBC7B)
+                          : (isLight ? light : dark),
+                    ),
+                  );
+                }),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // =========================================================================
-// 5. About Sheet (Lichess CC0 Credit + baraka.chess GitHub Pages Link)
+// 5. About Sheet (Barkok Chess + Privacy Policy + Lichess CC0 Credit)
 // =========================================================================
-void showAboutBarakaSheet(BuildContext context) {
+void showAboutBarakaSheet(BuildContext context, [PuzzleController? controller]) {
   final cs = Theme.of(context).colorScheme;
+  final appTitle = controller?.strings.appFullName ?? 'Barkok Chess';
   showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
@@ -954,49 +1362,43 @@ void showAboutBarakaSheet(BuildContext context) {
         children: [
           Row(
             children: [
-              const BarakaBrandLogo(size: 46),
+              const BarkokMascot(mood: BarkokMood.happy, size: 48),
               const SizedBox(width: 14),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    'baraka.chess',
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleLarge
-                        ?.copyWith(fontWeight: FontWeight.w800),
-                  ),
-                  Text(
-                    'Offline-First Chess Tactics Trainer · v1.0.0',
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                  ),
-                ],
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      appTitle,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleLarge
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    Text(
+                      'Puzzles & Tactical Coach · v2.0.0',
+                      style:
+                          TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
-          const SizedBox(height: 16),
-          Text(
-            'Designed in Forest Green & Warm Ivory for fast, distraction-free tactical training on mobile and web. Zero accounts, zero ads, and zero tracking.',
-            style: TextStyle(fontSize: 13, color: cs.onSurfaceVariant, height: 1.45),
-          ),
           const SizedBox(height: 14),
+          Text(
+            '12,201 Stockfish-19-verified real-game chess tactics with step-by-step Coach Barkok explanations in English, French, and Arabic.',
+            style: TextStyle(
+                fontSize: 13, color: cs.onSurfaceVariant, height: 1.45),
+          ),
+          const SizedBox(height: 12),
           Card(
             margin: EdgeInsets.zero,
             child: Padding(
               padding: const EdgeInsets.all(12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const Text(
-                    'Dataset Attribution',
-                    style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    'Puzzle schema and training format inspired by and compatible with the Lichess Open Puzzle Database (Creative Commons CC0 Public Domain).',
-                    style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
-                  ),
-                ],
+              child: Text(
+                'Puzzles curated from the Lichess Open Puzzle Database (Creative Commons CC0 Public Domain).',
+                style: TextStyle(fontSize: 12, color: cs.onSurfaceVariant),
               ),
             ),
           ),
@@ -1007,11 +1409,19 @@ void showAboutBarakaSheet(BuildContext context) {
             children: [
               FilledButton.icon(
                 onPressed: () => launchUrl(
-                  Uri.parse(kBarakaWebUrl),
+                  Uri.parse(kBarkokWebUrl),
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: const Icon(Icons.public_rounded, size: 17),
-                label: const Text('Open baraka.chess Web'),
+                label: const Text('Web App'),
+              ),
+              OutlinedButton.icon(
+                onPressed: () => launchUrl(
+                  Uri.parse(kBarkokPrivacyUrl),
+                  mode: LaunchMode.externalApplication,
+                ),
+                icon: const Icon(Icons.privacy_tip_outlined, size: 17),
+                label: const Text('Privacy Policy'),
               ),
               OutlinedButton.icon(
                 onPressed: () => launchUrl(
@@ -1019,7 +1429,7 @@ void showAboutBarakaSheet(BuildContext context) {
                   mode: LaunchMode.externalApplication,
                 ),
                 icon: const Icon(Icons.dataset_outlined, size: 17),
-                label: const Text('Lichess Open DB (CC0)'),
+                label: const Text('Lichess CC0'),
               ),
             ],
           ),
@@ -1092,7 +1502,11 @@ class _KpiTile extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text(label, style: TextStyle(fontSize: 11, color: cs.onSurfaceVariant, fontWeight: FontWeight.w600)),
+            Text(label,
+                style: TextStyle(
+                    fontSize: 11,
+                    color: cs.onSurfaceVariant,
+                    fontWeight: FontWeight.w600)),
             const SizedBox(height: 2),
             Text(
               value,
@@ -1128,7 +1542,8 @@ class _SparklinePainter extends CustomPainter {
       final x = values.length == 1
           ? size.width / 2
           : (i / (values.length - 1)) * size.width;
-      final y = size.height - ((values[i] - minV) / span) * (size.height - 12) - 6;
+      final y =
+          size.height - ((values[i] - minV) / span) * (size.height - 12) - 6;
       pts.add(Offset(x, y));
     }
 

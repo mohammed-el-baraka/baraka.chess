@@ -1,8 +1,24 @@
 # Changelog
 
-All notable changes to **baraka.chess** (Web & Android) are documented in this file.
+All notable changes to **Barkok Chess** (formerly `baraka.chess`, Web & Android) are documented in this file.
 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] - 2026-12-31
+
+### Added
+- **Rebrand to Barkok Chess (`com.barkokchess.app` · `barkok-chess`):**
+  - Evolved into **Barkok Chess: Puzzles & Coach**, introducing the **Coach Barkok** emerald robot-creature mascot across Web and Android while migrating existing local progress seamlessly.
+- **In-Puzzle Tactical Coaching & Blunder Diagnosis (Not Just Raw Solutions):**
+  - Coach Barkok provides pre-solve tactical radar clues, piece-aware progressive hints explaining *why* a move works, real-time wrong-move diagnosis (detecting walking into mate-in-1, hanging the moved piece, or picking the wrong promotion piece), and a complete **Post-Puzzle Tactical Lesson & Takeaway** card.
+- **Full English, French, and Arabic (RTL) Localization:**
+  - Idiomatic chess localization across Web and Android (`English`, `Français`, `العربية` with full RTL layout and LTR-protected SAN notation) with 1-tap language switching.
+- **Redesigned Visual 4×4 Board & Live Chess Piece Preview Choosers:**
+  - Fixed settings layout clipping and replaced text-only piece labels with live visual chess piece graphics (`King`, `Knight`, `Queen`) rendered directly on alternating squares of the active board palette (6 board themes × 6 piece styles on Android, 4 on Web).
+- **Duolingo-Style Persistent Daily 3-Puzzle Notifications (Native Android):**
+  - 4 escalating daily localized checkpoints (`09:30`, `14:30`, `19:30`, `21:45`) that stay pinned in the evening until 3 puzzles are solved for the day, automatically clearing the instant puzzle #3 is completed.
+- **Google Play Store Readiness & Non-Intrusive 3-Mistake AdMob Monetization:**
+  - Integrated `google_mobile_ads` showing interstitials only between puzzles after 3 *distinct* missed puzzles (never mid-move or offline-blocking), plus a voluntary **Rewarded Video → 24-Hour Ad-Free Shield**, live `privacy-policy.html`, and step-by-step [`PLAY_STORE_AND_MONETIZATION_GUIDE.md`](PLAY_STORE_AND_MONETIZATION_GUIDE.md).
 
 ## [1.2.0] - 2026-12-31
 
@@ -57,6 +73,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - 120 verified starter puzzles across 8 rating-band shards (`public/puzzles/` & bundled Android `assets/puzzles/`).
   - Streaming Lichess `.csv` / `.csv.zst` sharder (`scripts/build-puzzles.mjs`) and chess rules verifier (`scripts/verify-dataset.mjs`).
 
-[1.2.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.2.0
-[1.1.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.1.0
-[1.0.0]: https://github.com/mohammed-el-baraka/baraka.chess/releases/tag/v1.0.0
+[2.0.0]: https://github.com/mohammed-el-baraka/barkok-chess/releases/tag/v2.0.0
+[1.2.0]: https://github.com/mohammed-el-baraka/barkok-chess/releases/tag/v1.2.0
+[1.1.0]: https://github.com/mohammed-el-baraka/barkok-chess/releases/tag/v1.1.0
+[1.0.0]: https://github.com/mohammed-el-baraka/barkok-chess/releases/tag/v1.0.0

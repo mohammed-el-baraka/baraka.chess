@@ -10,7 +10,9 @@ import { FilterDrawer } from './components/FilterDrawer';
 import { MistakesPanel } from './components/MistakesPanel';
 import { StatsModal } from './components/StatsModal';
 import { SettingsModal } from './components/SettingsModal';
+import { BarkokMascot, type BarkokMood } from './components/BarkokMascot';
 import { getObjectiveText } from './data/themes';
+import { LANGUAGE_OPTIONS } from './lib/i18n';
 
 export function App() {
   const session = usePuzzleSession();
@@ -70,10 +72,25 @@ export function App() {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [filterOpen, mistakesOpen, session, settingsOpen, statsOpen, view]);
 
+  const lang = session.progress.settings.language || 'en';
   const isCompleted = session.status === 'solved' || session.status === 'revealed';
   const mobileObjective = session.puzzle
-    ? getObjectiveText(session.puzzle.themes, session.progress.settings.showObjectiveHint)
+    ? getObjectiveText(session.puzzle.themes, session.progress.settings.showObjectiveHint, lang)
     : '';
+  const mobileMood: BarkokMood =
+    session.status === 'wrong'
+      ? 'oops'
+      : session.status === 'solved'
+        ? 'happy'
+        : session.hintLevel > 0 || session.status === 'revealed'
+          ? 'hint'
+          : 'coaching';
+
+  const handleCycleLanguage = () => {
+    const idx = LANGUAGE_OPTIONS.findIndex((o) => o.id === lang);
+    const next = LANGUAGE_OPTIONS[(idx + 1) % LANGUAGE_OPTIONS.length].id;
+    session.updateSettings({ language: next });
+  };
 
   const mobileToneBanner = session.isAnalyzing
     ? 'border-[#236349]/40 dark:border-[#AAD4AD]/45 bg-[#EDF3E8] dark:bg-[#26362A]/75 text-[#184D38] dark:text-[#EEF3E9]'
@@ -111,6 +128,7 @@ export function App() {
             themeMode: session.progress.settings.themeMode === 'dark' ? 'light' : 'dark',
           })
         }
+        onCycleLanguage={handleCycleLanguage}
       />
 
       {view === 'lobby' ? (
@@ -144,15 +162,7 @@ export function App() {
             className={`flex-1 min-w-0 rounded-xl border px-3 py-2 flex items-center justify-between gap-2 transition-colors ${mobileToneBanner}`}
           >
             <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`w-6 h-6 rounded-md flex items-center justify-center border shrink-0 text-sm leading-none ${
-                  session.playerColor === 'white'
-                    ? 'bg-white border-zinc-300 text-zinc-900'
-                    : 'bg-zinc-900 border-zinc-600 text-white'
-                }`}
-              >
-                {session.playerColor === 'white' ? '♔' : '♚'}
-              </span>
+              <BarkokMascot mood={mobileMood} size={30} />
               <div className="min-w-0 leading-tight">
                 <p className="text-xs font-bold truncate">
                   {session.isAnalyzing ? 'Analysis Sandbox' : session.feedback.title}
@@ -263,7 +273,7 @@ export function App() {
                 </div>
               </div>
             ) : (
-              <div className="relative">
+              <div className="relative" dir="ltr">
                 <ChessBoard
                   fen={session.boardState.fen}
                   orientation={session.orientation}
